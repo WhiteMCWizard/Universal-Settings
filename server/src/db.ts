@@ -50,6 +50,10 @@ function ensureColumn(db: Db, table: string, column: string, type: string): void
  * Idempotent, forward-only migrations. ensureColumn() handles columns added to
  * existing tables; PRAGMA user_version gates one-time data backfills so they run
  * exactly once and never on a re-deploy.
+ *
+ * During a zero-downtime rollout the previous version keeps running against the
+ * migrated database for a few seconds, so only ever add things here. Renames and
+ * drops wait until the release after nothing reads the old shape anymore.
  */
 function migrate(db: Db): void {
   ensureColumn(db, 'players', 'servers_dat', 'BLOB');
