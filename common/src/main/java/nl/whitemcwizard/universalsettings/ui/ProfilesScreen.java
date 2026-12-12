@@ -312,14 +312,20 @@ public class ProfilesScreen extends Screen {
                 this.label = Component.literal(profile.name()).append(tags);
             }
 
-            //? if >=26.1 {
+            //? if >=26.4 {
             @Override
+            public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
+                graphics.centeredText(ProfilesScreen.this.font, label,
+                        ProfileList.this.width / 2, this.getContentYMiddle() - 9 / 2, -1);
+            }
+            //?} else if >=26.1 {
+            /*@Override
             public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
                                        boolean hovered, float a) {
                 graphics.centeredText(ProfilesScreen.this.font, label,
                         ProfileList.this.width / 2, this.getContentYMiddle() - 9 / 2, -1);
             }
-            //?} else if >=1.21.9 {
+            *///?} else if >=1.21.9 {
             /*@Override
             public void renderContent(GuiGraphics graphics, int mouseX, int mouseY,
                                       boolean hovered, float a) {

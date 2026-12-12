@@ -322,8 +322,25 @@ public class IgnoredSettingsScreen extends Screen {
                 scopeButtons.forEach((scope, button) -> button.active = scope != current);
             }
 
-            //? if >=26.1 {
+            //? if >=26.4 {
+            // 26.4 moved the mouse pos + partial tick onto the extractor itself, so
+            // the buttons just get the graphics now and figure out the rest on their own
             @Override
+            public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
+                int x = SettingsList.this.scrollBarX() - 10;
+                List<Button> ordered = new ArrayList<>(scopeButtons.values());
+                for (int i = ordered.size() - 1; i >= 0; i--) {
+                    Button button = ordered.get(i);
+                    x -= button.getWidth();
+                    button.setPosition(x, this.getContentY());
+                    button.extractRenderState(graphics);
+                    x -= 2;
+                }
+                graphics.text(IgnoredSettingsScreen.this.font, Component.literal(key),
+                        this.getContentX(), this.getContentYMiddle() - 9 / 2, -1);
+            }
+            //?} else if >=26.1 {
+            /*@Override
             public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
                                        boolean hovered, float a) {
                 int x = SettingsList.this.scrollBarX() - 10;
@@ -338,7 +355,7 @@ public class IgnoredSettingsScreen extends Screen {
                 graphics.text(IgnoredSettingsScreen.this.font, Component.literal(key),
                         this.getContentX(), this.getContentYMiddle() - 9 / 2, -1);
             }
-            //?} else if >=1.21.9 {
+            *///?} else if >=1.21.9 {
             /*@Override
             public void renderContent(GuiGraphics graphics, int mouseX, int mouseY,
                                       boolean hovered, float a) {
