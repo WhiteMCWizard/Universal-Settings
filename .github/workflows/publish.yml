@@ -1,0 +1,94 @@
+name: Publish
+
+# Uploads every jar of an existing GitHub release to Modrinth and CurseForge,
+# one version per jar. Build.yml calls this right after it creates a release;
+# run it by hand (Actions tab or `gh workflow run publish.yml -f tag=0.2.0`)
+# for a release that's already out.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish (e.g. 0.2.0)
+        type: string
+        required: true
+
+jobs:
+  jars:
+    name: List release jars
+    runs-on: ubuntu-latest
+    outputs:
+      jars: ${{ steps.list.outputs.jars }}
+    steps:
+      # jar names look like universalsettings-<loader>-<mc>-<version>.jar
+      - id: list
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jars=$(gh release view "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" --json assets \
+            -q '[.assets[].name | select(endswith(".jar"))
+                 | capture("^universalsettings-(?<loader>[a-z]+)-(?<mc>.+)-[^-]+\\.jar$")
+                 + {file: .}]')
+          echo "$jars" | jq .
+          echo "jars=$(echo "$jars" | jq -c .)" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish ${{ matrix.loader }} ${{ matrix.mc }}
+    needs: jars
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      # be nice to the Modrinth/CurseForge APIs, 15 uploads at once is a lot
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJson(needs.jars.outputs.jars) }}
+    steps:
+      # game versions are read from the commit this workflow runs on (the tag for
+      # automatic runs, main for manual ones), so they can be fixed after a release
+      - uses: actions/checkout@v4
+
+      - name: Read publish metadata
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          props="versions/${{ matrix.mc }}/gradle.properties"
+          get() { grep -E "^$1=" "$props" | cut -d= -f2-; }
+          game_versions=$(get "publish_game_versions_${{ matrix.loader }}")
+          [ -n "$game_versions" ] || game_versions=$(get publish_game_versions)
+          if [ -z "$game_versions" ]; then
+            echo "::error::No publish_game_versions in $props"
+            exit 1
+          fi
+          echo "game_versions=$game_versions" >> "$GITHUB_OUTPUT"
+          {
+            echo 'changelog<<CHANGELOG_EOF'
+            gh release view "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" --json body -q .body
+            echo 'CHANGELOG_EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Download jar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p "${{ matrix.file }}" -D jars
+
+      - uses: Kir-Antipov/mc-publish@v3.3.2
+        with:
+          modrinth-id: 1XpIQ46r
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          curseforge-id: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          files: jars/${{ matrix.file }}
+          name: Universal Settings ${{ inputs.tag }}
+          version: ${{ inputs.tag }}
+          version-type: beta
+          changelog: ${{ steps.meta.outputs.changelog }}
+          loaders: ${{ matrix.loader }}
+          game-versions: ${{ steps.meta.outputs.game_versions }}
+          dependencies: ${{ matrix.loader == 'fabric' && 'fabric-api(required){modrinth:P7dR8mSH}{curseforge:306612}' || '' }}
+          retry-attempts: 3
+          fail-mode: fail

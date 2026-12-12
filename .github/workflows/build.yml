@@ -90,3 +90,11 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" jars/*.jar \
             --title "$GITHUB_REF_NAME" --prerelease --generate-notes
+
+  publish:
+    name: Publish to Modrinth/CurseForge
+    needs: release
+    uses: ./.github/workflows/publish.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
