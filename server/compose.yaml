@@ -1,21 +1,44 @@
+# Base stack: the sync server behind Caddy. Optional extras live in their own
+# files, switch them on with COMPOSE_FILE in .env (see .env.example):
+#   compose.observability.yaml  logs + stats dashboard (VictoriaLogs, VictoriaMetrics, Grafana)
+#   compose.backup.yaml         continuous database backup to S3 (Litestream)
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
 services:
   universalsettings:
+    # CI publishes this image; `docker compose up -d --build` builds it locally instead.
+    image: ${IMAGE:-ghcr.io/whitemcwizard/universal-settings-server}:${TAG:-latest}
     build: .
     restart: unless-stopped
+    # No `ports` and no `container_name`: deploy.sh briefly runs two of these side
+    # by side, and Caddy finds both by service name.
     expose:
       - "8080"
     environment:
       NODE_ENV: production
       DB_PATH: /data/universalsettings.db
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
       - ./data:/data
+    labels:
+      # vector (compose.observability.yaml) only ships containers with this label
+      universalsettings.logs: "true"
+    stop_grace_period: 20s
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:8080/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 10s
+      start_period: 30s
+      # check every second while starting, so a rollout doesn't sit around for 30s
+      start_interval: 1s
+    logging: *logging
 
   caddy:
     image: caddy:2-alpine
@@ -30,9 +53,12 @@ services:
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN in .env}
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # whole directory, not the single file: git replaces files on pull, and a
+      # single-file bind mount would keep pointing at the old one
+      - ./caddy:/etc/caddy:ro
       - caddy_data:/data
       - caddy_config:/config
+    logging: *logging
 
 volumes:
   caddy_data:

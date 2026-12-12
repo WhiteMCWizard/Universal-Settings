@@ -1,0 +1,17 @@
+# Streams every database change to S3-compatible storage within seconds, plus a
+# full snapshot each day. ${VARS} come from .env (litestream expands them itself).
+# Credentials: LITESTREAM_ACCESS_KEY_ID / LITESTREAM_SECRET_ACCESS_KEY.
+
+dbs:
+  - path: /data/universalsettings.db
+    replica:
+      type: s3
+      bucket: ${LITESTREAM_BUCKET}
+      path: universalsettings
+      endpoint: ${LITESTREAM_ENDPOINT}
+      region: ${LITESTREAM_REGION}
+
+snapshot:
+  interval: 24h
+  # a month of daily snapshots, so "a player broke their profile last week" is fixable too
+  retention: 720h

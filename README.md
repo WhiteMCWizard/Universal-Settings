@@ -18,6 +18,7 @@ This mod uploads your settings to a sync server so they can be shared across you
 - **Your server list is included.** `servers.dat` holds the addresses of every multiplayer server you've saved. If you'd rather not upload that, turn off **Sync servers** in the in-game *Ignored Settings* screen.
 - **You can delete it.** Deleting a profile in-game removes it from the server.
 - **No secrets are stored.** The Mojang handshake never exposes your password or launcher token to the sync server.
+- **Request logs.** The central server logs each request with your UUID, IP address and mod/Minecraft version, for debugging and usage stats. Logs are deleted after 30 days.
 
 Prefer not to use the central server? This repository includes the full server (`server/`). Self-host it and point the mod at your own instance with `serverUrl` in `config/universalsettings.json`.
 
@@ -79,11 +80,31 @@ For an end-to-end dev loop, point the run dir's `config/universalsettings.json` 
 
 ```sh
 cd server
-cp .env.example .env       # set JWT_SECRET (openssl rand -hex 32) and DOMAIN
+cp .env.example .env       # set JWT_SECRET (openssl rand -hex 32), DOMAIN, and the rest
 docker compose up -d --build
 ```
 
-The bundled Compose stack runs the API behind Caddy, which obtains HTTPS automatically for `DOMAIN`. The SQLite database lives in `server/data/`; back it up by copying the file.
+The bundled Compose stack runs the API behind Caddy, which obtains HTTPS automatically for `DOMAIN`. The SQLite database lives in `server/data/`.
+
+`COMPOSE_FILE` in `.env` picks the optional extras:
+
+- `compose.observability.yaml`: a Grafana dashboard on `STATS_DOMAIN` with player counts, mod/loader/Minecraft versions, traffic, latency, auth failures and searchable logs. VictoriaLogs keeps the logs (30 days), VictoriaMetrics keeps the stats (1 year). Log in as `admin` with `GRAFANA_ADMIN_PASSWORD`.
+- `compose.backup.yaml`: Litestream streams every database change to S3-compatible storage. Restore instructions are at the top of that file.
+
+#### Updating without downtime
+
+CI (`.github/workflows/server.yml`) tests the server and publishes `ghcr.io/whitemcwizard/universal-settings-server` with a `sha-<commit>` tag and `latest` on every push to `main`. On the server:
+
+```sh
+git pull && server/deploy.sh               # latest
+server/deploy.sh sha-1a2b3c4               # a specific build, also how you roll back
+```
+
+`deploy.sh` starts the new container next to the old one, waits for its healthcheck, then stops the old one while Caddy retries requests on the new one. If the new one never becomes healthy, the old one keeps running.
+
+To let CI deploy on its own, set the repo variable `DEPLOY_HOST` and the secrets `DEPLOY_SSH_KEY` (a private key allowed to log in) and `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan <host>`). Optional variables: `DEPLOY_USER` (default `root`) and `DEPLOY_PATH` (default `/root/Universal-Settings`).
+
+Because the old and new versions briefly share the database, **migrations must keep old code working**: add columns and tables, never rename or drop in the same release. Remove things one release later, once nothing reads them.
 
 ## License
 

@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 60s
+
+scrape_configs:
+  # DNS discovery instead of a fixed target: during a rollout there are briefly two
+  # app containers and both get scraped. They report the same database numbers, so
+  # the dashboard takes max() across instances.
+  - job_name: universalsettings
+    dns_sd_configs:
+      - names: [universalsettings]
+        type: A
+        port: 8080

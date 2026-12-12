@@ -1,0 +1,2 @@
+# Mount point for extra Caddy sites (compose.observability.yaml mounts ops/caddy here).
+# It has to exist in the repo: docker cannot create it inside the read-only caddy/ mount.
