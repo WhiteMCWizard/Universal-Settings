@@ -11,22 +11,28 @@ declare module 'fastify' {
 const QUIET_ROUTES = new Set(['/health', '/metrics']);
 
 // The mod sends `UniversalSettings/<modVersion> (<loader>; <mcVersion>)`, e.g.
-// `UniversalSettings/0.2.0 (fabric; 26.4)`. Older clients send Java's default
-// `Java-http-client/...` and end up as client=unknown.
+// `UniversalSettings/0.2.0 (fabric; 26.4)` (common/.../net/ClientInfo.java).
 const USER_AGENT_PATTERN = /^UniversalSettings\/(\S+) \(([a-z]+); ([^)]+)\)/;
 
 export interface ClientInfo {
   modVersion: string;
-  loader: string;
-  mcVersion: string;
+  loader?: string;
+  mcVersion?: string;
 }
 
-export function parseClient(userAgent: string | undefined): ClientInfo | null {
-  const match = userAgent ? USER_AGENT_PATTERN.exec(userAgent) : null;
-  if (!match) {
-    return null;
+/**
+ * Before the User-Agent, 0.1.1 and 0.2.0 already stamped
+ * X-Universal-Settings-Mod-Version on everything except the auth handshake, so
+ * those installs still show up with their mod version (just no loader).
+ */
+export function parseClient(headers: Record<string, string | string[] | undefined>): ClientInfo | null {
+  const userAgent = headers['user-agent'];
+  const match = typeof userAgent === 'string' ? USER_AGENT_PATTERN.exec(userAgent) : null;
+  if (match) {
+    return { modVersion: match[1], loader: match[2], mcVersion: match[3] };
   }
-  return { modVersion: match[1], loader: match[2], mcVersion: match[3] };
+  const legacy = headers['x-universal-settings-mod-version'];
+  return typeof legacy === 'string' && legacy.length > 0 ? { modVersion: legacy.slice(0, 64) } : null;
 }
 
 function playerOf(request: FastifyRequest): string | null {
@@ -48,7 +54,7 @@ export function registerRequestLogging(app: FastifyInstance): void {
       return;
     }
     const status = reply.statusCode;
-    const client = parseClient(request.headers['user-agent']);
+    const client = parseClient(request.headers);
     const query = request.query as { gameVersion?: string } | undefined;
     const fields = {
       method: request.method,

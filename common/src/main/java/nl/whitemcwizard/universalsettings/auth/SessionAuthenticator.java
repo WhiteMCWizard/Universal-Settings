@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import nl.whitemcwizard.universalsettings.Constants;
 import nl.whitemcwizard.universalsettings.config.ModConfig;
+import nl.whitemcwizard.universalsettings.net.ClientInfo;
 import nl.whitemcwizard.universalsettings.platform.Services;
 
 import java.net.URI;
@@ -100,6 +101,7 @@ public class SessionAuthenticator {
         String base = ModConfig.get().serverUrl.replaceAll("/+$", "");
         HttpRequest request = HttpRequest.newBuilder(URI.create(base + path))
                 .timeout(Duration.ofSeconds(10))
+                .header("User-Agent", ClientInfo.userAgent())
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json))
                 .build();
