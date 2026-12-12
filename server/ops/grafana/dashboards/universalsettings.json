@@ -503,8 +503,8 @@
           "expr": "max by (game_version) (universalsettings_profiles_by_game_version)",
           "legendFormat": "{{game_version}}",
           "refId": "A",
-          "instant": false,
-          "range": true
+          "instant": true,
+          "range": false
         }
       ],
       "options": {
@@ -560,8 +560,8 @@
           "expr": "max by (scope) (universalsettings_players_by_servers_scope)",
           "legendFormat": "{{scope}}",
           "refId": "A",
-          "instant": false,
-          "range": true
+          "instant": true,
+          "range": false
         }
       ],
       "options": {
@@ -917,7 +917,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victorialogs"
           },
-          "expr": "{service=\"universalsettings\"} route:* | stats count() requests, count() if (status:>=400 -status:404) client_errors, count() if (status:>=500) server_errors",
+          "expr": "{service=\"universalsettings\"} route:* | stats count() requests, count() if (status:>=400 status:<500 -status:404) client_errors, count() if (status:>=500) server_errors",
           "queryType": "statsRange",
           "editorMode": "code",
           "refId": "A"

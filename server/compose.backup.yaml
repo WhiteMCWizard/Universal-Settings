@@ -1,5 +1,6 @@
 # Continuous backup of the SQLite database with Litestream. Restore with:
-#   docker compose run --rm litestream restore -o /data/restored.db /data/universalsettings.db
+#   docker compose run --rm litestream restore -config /etc/litestream/litestream.yml \
+#     -o /data/restored.db /data/universalsettings.db
 # then stop the app, swap restored.db in for universalsettings.db (and delete the
 # old -wal/-shm files), and start it again.
 

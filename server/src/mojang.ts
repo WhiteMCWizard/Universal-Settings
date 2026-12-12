@@ -15,15 +15,15 @@ export interface HasJoinedResult {
  */
 export async function hasJoined(username: string, serverId: string): Promise<HasJoinedResult> {
   const url = `${SESSION_SERVER}?username=${encodeURIComponent(username)}&serverId=${encodeURIComponent(serverId)}`;
-  let res: Response;
   try {
-    res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    if (res.status !== 200) {
+      return { id: null, status: res.status };
+    }
+    const body = (await res.json()) as { id?: string };
+    return { id: body.id?.toLowerCase() ?? null, status: 200 };
   } catch {
+    // network error, timeout, or a 200 with a body that isn't json: all "mojang is down"
     return { id: null, status: 0 };
   }
-  if (res.status !== 200) {
-    return { id: null, status: res.status };
-  }
-  const body = (await res.json()) as { id?: string };
-  return { id: body.id?.toLowerCase() ?? null, status: 200 };
 }

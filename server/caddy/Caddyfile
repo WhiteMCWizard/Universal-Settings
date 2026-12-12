@@ -27,7 +27,8 @@
 		lb_try_interval 250ms
 
 		transport http {
-			dial_timeout 2s
+			# a container that just vanished never answers, so give up fast and retry
+			dial_timeout 500ms
 			# Fresh connection per request. Otherwise a reused keep-alive connection
 			# can die mid-request when the old container closes it, and Caddy won't
 			# retry a PUT that already went out. At our traffic it costs nothing.

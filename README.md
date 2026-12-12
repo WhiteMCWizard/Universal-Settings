@@ -18,7 +18,7 @@ This mod uploads your settings to a sync server so they can be shared across you
 - **Your server list is included.** `servers.dat` holds the addresses of every multiplayer server you've saved. If you'd rather not upload that, turn off **Sync servers** in the in-game *Ignored Settings* screen.
 - **You can delete it.** Deleting a profile in-game removes it from the server.
 - **No secrets are stored.** The Mojang handshake never exposes your password or launcher token to the sync server.
-- **Request logs.** The central server logs each request with your UUID, IP address and mod/Minecraft version, for debugging and usage stats. Logs are deleted after 30 days.
+- **Request logs.** The central server logs each request with your UUID, IP address and mod/Minecraft version, for debugging and usage stats. Logs are kept for 30 days.
 
 Prefer not to use the central server? This repository includes the full server (`server/`). Self-host it and point the mod at your own instance with `serverUrl` in `config/universalsettings.json`.
 

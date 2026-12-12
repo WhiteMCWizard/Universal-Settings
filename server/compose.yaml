@@ -9,6 +9,15 @@ x-logging: &logging
     max-size: 10m
     max-file: "5"
 
+# The app's request logs hold player UUIDs and IPs. VictoriaLogs keeps the
+# searchable copy for 30 days; docker's own copy is only a small buffer for
+# `docker logs`, kept tiny so it rolls over in days, not months.
+x-app-logging: &app-logging
+  driver: json-file
+  options:
+    max-size: 2m
+    max-file: "2"
+
 services:
   universalsettings:
     # CI publishes this image; `docker compose up -d --build` builds it locally instead.
@@ -38,7 +47,7 @@ services:
       start_period: 30s
       # check every second while starting, so a rollout doesn't sit around for 30s
       start_interval: 1s
-    logging: *logging
+    logging: *app-logging
 
   caddy:
     image: caddy:2-alpine

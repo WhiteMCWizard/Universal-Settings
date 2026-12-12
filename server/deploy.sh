@@ -36,19 +36,21 @@ if [[ ! -x "$ROLLOUT_BIN" ]]; then
 fi
 
 # Snapshot the database first, so a deploy that mangles data is one file copy away
-# from undone. VACUUM INTO runs inside the live app and gives a consistent copy
-# even mid-write. Keeps the last 5.
-# (by container id: after a rollout the survivor is -2, -3, ..., and compose exec
-# would go looking for -1)
-running=$(docker compose ps -q universalsettings | head -n1)
-if [[ -n "$running" ]]; then
+# from undone. VACUUM INTO gives a consistent copy even mid-write. Keeps the last 5.
+# Runs inside the live app when there is one (by container id: after a rollout the
+# survivor is -2, -3, ..., and compose exec would go looking for -1), otherwise in
+# a throwaway container.
+snapshot_js="new (require('node:sqlite').DatabaseSync)(process.env.DB_PATH).exec(\"VACUUM INTO '/data/backups/\" + process.argv[1] + \"'\")"
+if [[ -f data/universalsettings.db ]]; then
   backup="pre-deploy-$(date +%Y%m%d-%H%M%S)-$TAG.db"
   echo "==> backing up database to data/backups/$backup"
   mkdir -p data/backups
-  docker exec "$running" node --no-warnings -e "
-    const { DatabaseSync } = require('node:sqlite');
-    new DatabaseSync(process.env.DB_PATH).exec(\"VACUUM INTO '/data/backups/$backup'\");
-  "
+  running=$(docker compose ps -q universalsettings | head -n1)
+  if [[ -n "$running" ]]; then
+    docker exec "$running" node --no-warnings -e "$snapshot_js" "$backup"
+  else
+    docker compose run --rm --no-deps -T universalsettings node --no-warnings -e "$snapshot_js" "$backup"
+  fi
   ls -1t data/backups/pre-deploy-*.db | tail -n +6 | xargs -r rm --
 fi
 

@@ -29,6 +29,13 @@ export function openDb(path: string): Db {
       excluded_keys TEXT,
       UNIQUE(player_uuid, name)
     );
+    CREATE TABLE IF NOT EXISTS auth_challenges (
+      id TEXT PRIMARY KEY,
+      uuid TEXT NOT NULL,
+      username TEXT NOT NULL,
+      server_id TEXT NOT NULL,
+      expires_at INTEGER NOT NULL
+    );
   `);
   migrate(db);
   return db;

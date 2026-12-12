@@ -23,8 +23,9 @@ def row(title):
                    "gridPos": {"x": 0, "y": y, "w": 24, "h": 1}, "panels": []})
     y += 1
 
-def vm(expr, legend=""):
-    return {"datasource": VM, "expr": expr, "legendFormat": legend, "refId": "A", "instant": False, "range": True}
+def vm(expr, legend="", instant=False):
+    # pies want one value per series, not every sample in the range
+    return {"datasource": VM, "expr": expr, "legendFormat": legend, "refId": "A", "instant": instant, "range": not instant}
 
 def vl(expr, qtype, legend=""):
     t = {"datasource": VL, "expr": expr, "queryType": qtype, "editorMode": "code", "refId": "A"}
@@ -93,9 +94,9 @@ ts("Players over time", [
 ], 0, 12, desc="Total vs. still around. The gap between the lines is everyone who left.")
 ts("New players per day", [vm('max(universalsettings_players_new{window="24h"})', "new (rolling 24h)")], 12, 12)
 y += 8
-pie("Profiles by Minecraft version", vm("max by (game_version) (universalsettings_profiles_by_game_version)", "{{game_version}}"), 0, 8,
+pie("Profiles by Minecraft version", vm("max by (game_version) (universalsettings_profiles_by_game_version)", "{{game_version}}", instant=True), 0, 8,
     desc="Which version last uploaded each profile.")
-pie("Server list sync mode", vm("max by (scope) (universalsettings_players_by_servers_scope)", "{{scope}}"), 8, 8)
+pie("Server list sync mode", vm("max by (scope) (universalsettings_players_by_servers_scope)", "{{scope}}", instant=True), 8, 8)
 ts("Database size", [vm("max(universalsettings_db_size_bytes)", "db")], 16, 8, unit="bytes")
 y += 8
 
@@ -111,7 +112,7 @@ y += 8
 
 # ---- traffic (from logs)
 row("Traffic")
-ts("Requests", [vl(REQ + " | stats count() requests, count() if (status:>=400 -status:404) client_errors, count() if (status:>=500) server_errors", "statsRange")],
+ts("Requests", [vl(REQ + " | stats count() requests, count() if (status:>=400 status:<500 -status:404) client_errors, count() if (status:>=500) server_errors", "statsRange")],
    0, 12, desc="404s don't count as errors: a player without a default profile yet gets one on purpose.")
 ts("Response time", [vl(REQ + " | stats quantile(0.5, ms) p50, quantile(0.95, ms) p95, quantile(0.99, ms) p99", "statsRange")], 12, 12, unit="ms")
 y += 8
