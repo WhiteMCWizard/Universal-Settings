@@ -16,6 +16,10 @@ on:
         description: Release tag to publish (e.g. 0.2.0)
         type: string
         required: true
+      only:
+        description: Only publish jars whose file name matches this regex (empty = all)
+        type: string
+        default: ''
 
 jobs:
   jars:
@@ -28,11 +32,16 @@ jobs:
       - id: list
         env:
           GH_TOKEN: ${{ github.token }}
+          ONLY: ${{ inputs.only }}
         run: |
           jars=$(gh release view "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" --json assets \
             -q '[.assets[].name | select(endswith(".jar"))
                  | capture("^universalsettings-(?<loader>[a-z]+)-(?<mc>.+)-[^-]+\\.jar$")
                  + {file: .}]')
+          # manual runs can narrow it down, e.g. to redo just the uploads that failed
+          if [ -n "$ONLY" ]; then
+            jars=$(echo "$jars" | jq --arg re "$ONLY" '[.[] | select(.file | test($re))]')
+          fi
           echo "$jars" | jq .
           echo "jars=$(echo "$jars" | jq -c .)" >> "$GITHUB_OUTPUT"
 
@@ -64,7 +73,13 @@ jobs:
             echo "::error::No publish_game_versions in $props"
             exit 1
           fi
-          echo "game_versions=$game_versions" >> "$GITHUB_OUTPUT"
+          # mc-publish wants one game version per line, a comma list counts as a single
+          # (nonexistent) version and gets filtered away to nothing
+          {
+            echo 'game_versions<<GAME_VERSIONS_EOF'
+            echo "$game_versions" | tr ',' '\n'
+            echo 'GAME_VERSIONS_EOF'
+          } >> "$GITHUB_OUTPUT"
           {
             echo 'changelog<<CHANGELOG_EOF'
             gh release view "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" --json body -q .body
@@ -88,6 +103,9 @@ jobs:
           version-type: beta
           changelog: ${{ steps.meta.outputs.changelog }}
           loaders: ${{ matrix.loader }}
+          # client-only mod; only fabric.mod.json says so, the (neo)forge mods.toml
+          # doesn't, and mc-publish would guess client+server for those
+          environment: client
           game-versions: ${{ steps.meta.outputs.game_versions }}
           dependencies: ${{ matrix.loader == 'fabric' && 'fabric-api(required){modrinth:P7dR8mSH}{curseforge:306612}' || '' }}
           retry-attempts: 3
