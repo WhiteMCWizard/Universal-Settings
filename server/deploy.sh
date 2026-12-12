@@ -15,6 +15,8 @@
 set -euo pipefail
 
 ROLLOUT_VERSION=v0.14
+# reviewed by hand; bump both together after reading the new version
+ROLLOUT_SHA256=cdeaba6ae9eee3b0b606286e585bbda6787283d801a6ad6d9b9d2bc347fda05b
 ROLLOUT_BIN="${DOCKER_CONFIG:-$HOME/.docker}/cli-plugins/docker-rollout"
 
 cd "$(dirname "$0")"
@@ -23,8 +25,31 @@ export TAG="${1:-latest}"
 if [[ ! -x "$ROLLOUT_BIN" ]]; then
   echo "==> installing docker-rollout $ROLLOUT_VERSION"
   mkdir -p "$(dirname "$ROLLOUT_BIN")"
-  curl -fsSL "https://raw.githubusercontent.com/wowu/docker-rollout/$ROLLOUT_VERSION/docker-rollout" -o "$ROLLOUT_BIN"
-  chmod +x "$ROLLOUT_BIN"
+  curl -fsSL "https://raw.githubusercontent.com/wowu/docker-rollout/$ROLLOUT_VERSION/docker-rollout" -o "$ROLLOUT_BIN.tmp"
+  if ! echo "$ROLLOUT_SHA256  $ROLLOUT_BIN.tmp" | sha256sum -c --quiet -; then
+    rm -f "$ROLLOUT_BIN.tmp"
+    echo "docker-rollout checksum mismatch, refusing to install it" >&2
+    exit 1
+  fi
+  chmod +x "$ROLLOUT_BIN.tmp"
+  mv "$ROLLOUT_BIN.tmp" "$ROLLOUT_BIN"
+fi
+
+# Snapshot the database first, so a deploy that mangles data is one file copy away
+# from undone. VACUUM INTO runs inside the live app and gives a consistent copy
+# even mid-write. Keeps the last 5.
+# (by container id: after a rollout the survivor is -2, -3, ..., and compose exec
+# would go looking for -1)
+running=$(docker compose ps -q universalsettings | head -n1)
+if [[ -n "$running" ]]; then
+  backup="pre-deploy-$(date +%Y%m%d-%H%M%S)-$TAG.db"
+  echo "==> backing up database to data/backups/$backup"
+  mkdir -p data/backups
+  docker exec "$running" node --no-warnings -e "
+    const { DatabaseSync } = require('node:sqlite');
+    new DatabaseSync(process.env.DB_PATH).exec(\"VACUUM INTO '/data/backups/$backup'\");
+  "
+  ls -1t data/backups/pre-deploy-*.db | tail -n +6 | xargs -r rm --
 fi
 
 echo "==> pulling universalsettings:$TAG"
