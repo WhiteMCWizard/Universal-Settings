@@ -39,7 +39,7 @@ version-specific code with Stonecutter comments (`//? if <1.21 {`).
 
 ## Development
 
-Mod (JDK 21+ recommended to run Gradle; each Minecraft version targets a different
+Mod (JDK 25+ required to run Gradle (Loom 1.20 needs it); each Minecraft version targets a different
 Java release, and Gradle auto-provisions the right toolchain per version):
 
 ```sh
