@@ -1,11 +1,11 @@
 package nl.whitemcwizard.universalsettings.sync;
 
-import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import nl.whitemcwizard.universalsettings.Constants;
 import nl.whitemcwizard.universalsettings.config.ModConfig;
 import nl.whitemcwizard.universalsettings.net.ApiClient;
+import nl.whitemcwizard.universalsettings.net.ClientInfo;
 import nl.whitemcwizard.universalsettings.net.ServerInfo;
 import nl.whitemcwizard.universalsettings.options.DefaultOptionsDetector;
 import nl.whitemcwizard.universalsettings.options.OptionsFileCodec;
@@ -886,12 +886,7 @@ public class SyncManager {
     }
 
     private static String gameVersion() {
-        // WorldVersion became a record with name() in the 1.21.9 version-info rework.
-        //? if >=1.21.9 {
-        return SharedConstants.getCurrentVersion().name();
-        //?} else {
-        /*return SharedConstants.getCurrentVersion().getName();
-        *///?}
+        return ClientInfo.gameVersion();
     }
 
     public static String deviceProfileName() {

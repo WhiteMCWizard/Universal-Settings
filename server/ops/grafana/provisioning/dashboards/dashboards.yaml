@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: universalsettings
+    type: file
+    disableDeletion: true
+    # edit in the UI to play around, but the json in the repo wins on restart.
+    # to keep a change: dashboard settings > JSON model > copy into ops/grafana/dashboards/
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/dashboards

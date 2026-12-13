@@ -1,0 +1,81 @@
+# Logs and stats, all self-hosted (~250 MB RAM total). Grafana on STATS_DOMAIN
+# shows everything; nothing else here is reachable from outside.
+#
+#   vector           reads the app's container logs, ships them to victorialogs
+#   victorialogs     stores and searches logs (30 days, max 2 GiB)
+#   victoriametrics  scrapes /metrics every minute, keeps player counts for a year
+#   grafana          the dashboard
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  victorialogs:
+    image: victoriametrics/victoria-logs:v1.56.0
+    restart: unless-stopped
+    command:
+      - -storageDataPath=/vlogs
+      - -retentionPeriod=30d
+      - -retention.maxDiskSpaceUsageBytes=2GiB
+    volumes:
+      - vlogs:/vlogs
+    logging: *logging
+
+  victoriametrics:
+    image: victoriametrics/victoria-metrics:v1.158.0
+    restart: unless-stopped
+    command:
+      - -storageDataPath=/vmdata
+      - -retentionPeriod=1y
+      - -promscrape.config=/etc/vm/scrape.yaml
+    volumes:
+      - vmdata:/vmdata
+      - ./ops/victoriametrics:/etc/vm:ro
+    logging: *logging
+
+  vector:
+    image: timberio/vector:0.63.0-alpine
+    restart: unless-stopped
+    depends_on:
+      - victorialogs
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./ops/vector:/etc/vector:ro
+    logging: *logging
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    restart: unless-stopped
+    depends_on:
+      - victorialogs
+      - victoriametrics
+    environment:
+      GF_SERVER_ROOT_URL: https://${STATS_DOMAIN:?set STATS_DOMAIN in .env}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL: victoriametrics-logs-datasource@0.36.1
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/universalsettings.json
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/etc/grafana/dashboards:ro
+    logging: *logging
+
+  caddy:
+    environment:
+      STATS_DOMAIN: ${STATS_DOMAIN}
+    volumes:
+      - ./ops/caddy:/etc/caddy/conf.d:ro
+
+volumes:
+  vlogs:
+  vmdata:
+  grafana:

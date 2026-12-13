@@ -260,6 +260,7 @@ public class ApiClient {
         return HttpRequest.newBuilder(URI.create(base + path))
                 .timeout(Duration.ofSeconds(10))
                 // Stamp every request so the server can observe client versions.
+                .header("User-Agent", ClientInfo.userAgent())
                 .header("X-Universal-Settings-Mod-Version", Services.PLATFORM.getModVersion())
                 .header("X-Universal-Settings-Protocol", String.valueOf(Constants.PROTOCOL_VERSION));
     }

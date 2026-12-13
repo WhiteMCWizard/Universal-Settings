@@ -20,9 +20,12 @@ const app = await buildApp({ dbPath, logger: true });
 const port = Number(process.env.PORT ?? 8080);
 await app.listen({ port, host: '0.0.0.0' });
 
-// Close in-flight requests and the database cleanly on container stop.
+// Zero-downtime rollouts lean on this: close() stops accepting connections right
+// away (Caddy then retries the request on the new container), lets in-flight
+// requests finish, and only then closes the database.
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, async () => {
+    app.log.info({ signal }, 'shutting down, finishing in-flight requests');
     await app.close();
     process.exit(0);
   });

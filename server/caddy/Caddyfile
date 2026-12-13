@@ -1,0 +1,42 @@
+{
+	servers {
+		# The central instance sits behind Cloudflare, so the tcp peer is always a
+		# Cloudflare edge. Only from those ranges do we believe CF-Connecting-IP;
+		# from anywhere else the header is ignored and the peer ip is used, so it
+		# can't be spoofed by hitting the server directly. Self-hosting without
+		# Cloudflare? This block is harmless, leave it.
+		# Ranges: https://www.cloudflare.com/ips/ (last synced 2026-12-12)
+		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+{$DOMAIN} {
+	# Internal only, VictoriaMetrics scrapes it over the docker network.
+	respond /metrics 404
+
+	reverse_proxy universalsettings:8080 {
+		# Exactly one value, the real player ip. The app trusts one proxy hop.
+		header_up X-Forwarded-For {client_ip}
+
+		# Zero-downtime rollouts: while the old container shuts down, a dial to it
+		# gets refused and Caddy just tries again (docker dns hands out the new
+		# container too). Dial failures are retried for every method, since the
+		# request never left Caddy, so even PUTs are safe.
+		lb_try_duration 15s
+		lb_try_interval 250ms
+
+		transport http {
+			# a container that just vanished never answers, so give up fast and retry
+			dial_timeout 500ms
+			# Fresh connection per request. Otherwise a reused keep-alive connection
+			# can die mid-request when the old container closes it, and Caddy won't
+			# retry a PUT that already went out. At our traffic it costs nothing.
+			keepalive off
+		}
+	}
+}
+
+# Extra sites (e.g. the stats dashboard from compose.observability.yaml) get
+# mounted in here.
+import conf.d/*.caddy

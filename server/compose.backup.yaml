@@ -1,0 +1,25 @@
+# Continuous backup of the SQLite database with Litestream. Restore with:
+#   docker compose run --rm litestream restore -config /etc/litestream/litestream.yml \
+#     -o /data/restored.db /data/universalsettings.db
+# then stop the app, swap restored.db in for universalsettings.db (and delete the
+# old -wal/-shm files), and start it again.
+
+services:
+  litestream:
+    image: litestream/litestream:0.5.20
+    restart: unless-stopped
+    command: ["replicate", "-config", "/etc/litestream/litestream.yml"]
+    environment:
+      LITESTREAM_ACCESS_KEY_ID: ${LITESTREAM_ACCESS_KEY_ID:?set LITESTREAM_ACCESS_KEY_ID in .env}
+      LITESTREAM_SECRET_ACCESS_KEY: ${LITESTREAM_SECRET_ACCESS_KEY:?set LITESTREAM_SECRET_ACCESS_KEY in .env}
+      LITESTREAM_BUCKET: ${LITESTREAM_BUCKET:?set LITESTREAM_BUCKET in .env}
+      LITESTREAM_ENDPOINT: ${LITESTREAM_ENDPOINT:?set LITESTREAM_ENDPOINT in .env}
+      LITESTREAM_REGION: ${LITESTREAM_REGION:-fsn1}
+    volumes:
+      - ./data:/data
+      - ./ops/litestream:/etc/litestream:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

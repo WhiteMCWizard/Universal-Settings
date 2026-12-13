@@ -1,0 +1,58 @@
+# Ships the app's container logs to VictoriaLogs, flattening pino's json so every
+# field (route, status, player, mod_version, ...) is searchable and countable.
+
+sources:
+  docker:
+    type: docker_logs
+    include_labels:
+      - universalsettings.logs=true
+
+transforms:
+  flatten:
+    type: remap
+    inputs: [docker]
+    source: |
+      raw = string(.message) ?? ""
+      parsed, err = parse_json(raw)
+      if err != null || !is_object(parsed) {
+        parsed = { "msg": raw }
+      }
+
+      lvl = parsed.level
+      level = if lvl == 10 { "trace" } else if lvl == 20 { "debug" } else if lvl == 40 { "warn" } else if lvl == 50 { "error" } else if lvl == 60 { "fatal" } else { "info" }
+
+      msg = parsed.msg
+      if !is_string(msg) { msg = raw }
+
+      service = .label."com.docker.compose.service"
+      if !is_string(service) { service = "unknown" }
+
+      meta = {
+        "_time": .timestamp,
+        "_msg": msg,
+        "level": level,
+        "service": service,
+        "container": .container_name,
+      }
+
+      # pino's own bookkeeping, already covered by the fields above
+      del(parsed.msg)
+      del(parsed.level)
+      del(parsed.time)
+      del(parsed.pid)
+      del(parsed.hostname)
+
+      . = merge(object!(parsed), meta)
+
+sinks:
+  victorialogs:
+    type: http
+    inputs: [flatten]
+    uri: http://victorialogs:9428/insert/jsonline?_stream_fields=service&_msg_field=_msg&_time_field=_time
+    encoding:
+      codec: json
+    framing:
+      method: newline_delimited
+    compression: gzip
+    healthcheck:
+      enabled: false

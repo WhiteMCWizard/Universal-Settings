@@ -4,6 +4,8 @@ import fastifyRateLimit from '@fastify/rate-limit';
 import { openDb } from './db.js';
 import { registerAuthRoutes } from './auth.js';
 import { registerProfileRoutes } from './routes/profiles.js';
+import { registerRequestLogging } from './logging.js';
+import { registerMetricsRoute } from './metrics.js';
 import { SERVER_VERSION, PROTOCOL_VERSION } from './version.js';
 
 export interface AppOptions {
@@ -16,10 +18,15 @@ export interface AppOptions {
 
 export async function buildApp(opts: AppOptions = {}) {
   const app = Fastify({
-    logger: opts.logger ?? false,
+    logger: opts.logger ? { level: process.env.LOG_LEVEL ?? 'info' } : false,
+    // registerRequestLogging() writes one useful line per request instead.
+    disableRequestLogging: true,
     // Options (~256 KB) + base64 servers.dat (~683 KB) with headroom.
     bodyLimit: 1_500_000,
-    trustProxy: true,
+    // Exactly one hop: Caddy, which overwrites X-Forwarded-For with the real client
+    // ip (CF-Connecting-IP, only trusted from Cloudflare). Trusting the whole chain
+    // would let anyone pick their own ip by sending the header themselves.
+    trustProxy: 1,
   });
 
   const db = openDb(opts.dbPath ?? process.env.DB_PATH ?? './data/universalsettings.db');
@@ -34,10 +41,12 @@ export async function buildApp(opts: AppOptions = {}) {
     });
   }
 
+  registerRequestLogging(app);
   registerAuthRoutes(app, db, {
     authDisabled: opts.authDisabled ?? process.env.AUTH_DISABLED === 'true',
   });
   registerProfileRoutes(app, db);
+  registerMetricsRoute(app, db);
 
   app.get('/health', async () => ({ ok: true }));
 
