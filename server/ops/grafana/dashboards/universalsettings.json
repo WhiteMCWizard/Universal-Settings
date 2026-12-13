@@ -773,7 +773,7 @@
       "type": "piechart",
       "title": "Loaders",
       "id": 16,
-      "description": "",
+      "description": "Only clients that send the full User-Agent (the release after 0.2.0). Older ones only report their mod version.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
@@ -790,7 +790,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victorialogs"
           },
-          "expr": "{service=\"universalsettings\"} client:mod | stats by (loader) count_uniq(player) players",
+          "expr": "{service=\"universalsettings\"} loader:* | stats by (loader) count_uniq(player) players",
           "queryType": "stats",
           "editorMode": "code",
           "refId": "A",
@@ -821,7 +821,8 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "noValue": "Waiting for clients newer than 0.2.0"
         },
         "overrides": []
       }
