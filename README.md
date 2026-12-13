@@ -1,110 +1,77 @@
 # Universal Settings
 
-A client-side Minecraft mod (Fabric + NeoForge) that syncs your settings across every computer, instance, and game version you play on.
+Set up Minecraft once, and every install you own picks it up. Keybinds, video settings, sounds, your server list: all of it follows you across computers, launchers, instances and game versions.
 
-No more redoing the same setup for every new instance or PC. A fresh install pulls your settings on first launch, and every change you make afterwards syncs to your other installs automatically.
+A fresh instance pulls your settings the moment it launches. Change something on one PC, and the next time you start the game anywhere else, it's already there.
 
-**What syncs:** everything in `options.txt` and your multiplayer server list.
+[Modrinth](https://modrinth.com/mod/universal-settings) · [CurseForge](https://www.curseforge.com/projects/1574203) · [Issues](https://github.com/WhiteMCWizard/Universal-Settings/issues)
 
-**Profiles:** keep multiple named profiles (e.g. `default`, `laptop`) and pick one as the default. If an install already has customized settings, you get a one-time choice to keep them as a new profile or switch to your synced ones.
+## Features
 
-**Authentication:** no login, ever. The mod proves who you are through the same Mojang session handshake used to join multiplayer servers, so only you can read or write your settings. In offline mode syncing pauses for the session and your local settings are untouched.
+- **Everything in `options.txt`** syncs: controls, video, audio, chat, accessibility, resource pack order, and more.
+- **Your multiplayer server list**, shared across your whole account, per profile, or not at all.
+- **Works across game versions.** Settings that got renamed between Minecraft versions are translated for you, so a 1.20.1 instance and a 26.4 instance can share one setup.
+- **Profiles.** Keep a few named setups (say `default` and `laptop`) and pick which one each install uses.
+- **Ignore what shouldn't sync.** Fullscreen, resolution and sound device stay local by default. You can ignore any other setting on this install only, for one profile, or everywhere.
+- **No accounts, no passwords.** The mod proves who you are with the same Mojang handshake you use to join multiplayer servers, so only you can read or change your settings.
+
+## Supported versions
+
+| Minecraft | Fabric | NeoForge | Forge |
+|---|:-:|:-:|:-:|
+| 1.20.1 | ✓ | ✓ | ✓ |
+| 1.21.1 | ✓ | ✓ | |
+| 1.21.11 | ✓ | ✓ | |
+| 26.1.2 | ✓ | ✓ | |
+| 26.2 | ✓ | ✓ | |
+| 26.3 | ✓ | ✓ | |
+| 26.4 | ✓ | ✓ | |
+
+Fabric needs [Fabric API](https://modrinth.com/mod/fabric-api). The mod is client-side only, so servers don't need it.
+
+## Using it
+
+Install it and launch the game. That's it.
+
+- **First launch, nothing synced yet:** your current settings get uploaded as your `default` profile.
+- **First launch on another install:** your synced settings are applied right away. If that install already has its own customized settings, you're asked once whether to keep them (they're uploaded as a new profile) or switch to the synced ones.
+- **After that:** changes upload automatically, and every install loads the latest version when it starts.
+
+Everything else lives under **Options → Profiles** (top right of the options screen):
+
+- switch, create, rename, duplicate and delete profiles, and choose your default
+- **Ignored settings:** pick per setting whether it's *Synced*, ignored on this *Instance*, ignored for this *Profile*, or ignored for *All* (your whole account)
+- **Server list:** *Account* (one list everywhere, the default), *Per profile*, or *Off*
+
+Playing offline or in a cracked launcher? Syncing pauses for that session and your local settings are left alone.
 
 ## Privacy
 
-This mod uploads your settings to a sync server so they can be shared across your installs. By default that server is the central instance operated by the mod author ([universalsettings.whitemcwizard.nl](https://universalsettings.whitemcwizard.nl)).
+Your settings are stored on a sync server so your installs can share them. By default that's the central server run by the mod author at `universalsettings.whitemcwizard.nl`.
 
-- **What is stored:** your Minecraft username and UUID, the contents of your `options.txt`, your `servers.dat` (multiplayer server list), and your exclusion lists.
-- **Your server list is included.** `servers.dat` holds the addresses of every multiplayer server you've saved. If you'd rather not upload that, turn off **Sync servers** in the in-game *Ignored Settings* screen.
-- **You can delete it.** Deleting a profile in-game removes it from the server.
-- **No secrets are stored.** The Mojang handshake never exposes your password or launcher token to the sync server.
-- **Request logs.** The central server logs each request with your UUID, IP address and mod/Minecraft version, for debugging and usage stats. Logs are kept for 30 days.
+- **What is stored:** your Minecraft username and UUID, the contents of your `options.txt`, your `servers.dat` (multiplayer server list), and your ignored-settings lists.
+- **Your server list includes the address of every server you've saved.** If you'd rather not upload it, set **Server list** to **Off** under Options → Profiles → Ignored settings.
+- **No secrets are stored.** The Mojang handshake never gives the sync server your password or launcher token.
+- **Request logs.** The central server logs each request with your UUID, IP address and mod/Minecraft version, for debugging and usage statistics. Logs are kept for 30 days.
+- **Deleting.** Deleting a profile in-game removes it from the server.
 
-Prefer not to use the central server? This repository includes the full server (`server/`). Self-host it and point the mod at your own instance with `serverUrl` in `config/universalsettings.json`.
+Rather keep your settings on your own hardware? [Run your own server](server/README.md) and point the mod at it.
 
-## Layout
+## Using your own server
 
-- `common/`: all mod logic (sync manager, options codec, HTTP client, auth, first-run UI, mixins)
-- `fabric/`, `neoforge/`: thin loader entry points
-- `server/`: the central sync server (Node.js + Fastify + SQLite)
-- `versions/{mc}/gradle.properties`: per-Minecraft-version properties, shared by all branches
+Set `serverUrl` in `config/universalsettings.json` in each instance:
 
-Multi-version builds are managed by [Stonecutter](https://stonecutter.kikugie.dev/):
-every supported Minecraft version is a Gradle subproject ("node") of each branch,
-e.g. `:fabric:26.4`. The active version's sources live directly in `{branch}/src/`;
-use the `Reset active project` task before committing after a version switch.
-
-To add a Minecraft version: register it in `settings.gradle` (`versions '26.1.2', '...'`),
-create `versions/{mc}/gradle.properties` with that version's properties, and port
-version-specific code with Stonecutter comments (`//? if <1.21 {`).
-
-## Development
-
-Mod (JDK 25+ required to run Gradle (Loom 1.20 needs it); each Minecraft version targets a different
-Java release, and Gradle auto-provisions the right toolchain per version):
-
-```sh
-./gradlew buildAll                            # build every version of every branch
-./gradlew :fabric:26.1.2:build                # build one loader jar
-./gradlew :fabric:26.1.2:runClient            # dev client
+```json
+{
+  "serverUrl": "https://settings.example.com"
+}
 ```
 
-Server (Node 22+):
+How to run one is in [server/README.md](server/README.md). It's a single Docker Compose stack.
 
-```sh
-cd server
-npm install
-AUTH_DISABLED=true npm run dev   # dev server on :8080, skips Mojang verification
-npm test                         # vitest API tests
-```
+## Contributing
 
-For an end-to-end dev loop, point the run dir's `config/universalsettings.json` `serverUrl` at `http://localhost:8080` and start the dev server with `AUTH_DISABLED=true`. Dev clients have no real Mojang token, so the mod skips the client-side join in dev environments to match. The server refuses to start with `AUTH_DISABLED` when `NODE_ENV=production`.
-
-### API
-
-| Method/Path | Auth |
-|---|---|
-| `POST /auth/challenge`, `POST /auth/verify` | (rate limited) |
-| `GET /players/:uuid/profiles[/default\|/:name]` | JWT |
-| `PUT /players/:uuid/profiles/:name` | JWT |
-| `POST /players/:uuid/default` | JWT |
-| `POST /players/:uuid/profiles/:name/rename` | JWT |
-| `DELETE /players/:uuid/profiles/:name` | JWT |
-| `GET\|PUT /players/:uuid/exclusions` | JWT |
-| `PUT /players/:uuid/profiles/:name/exclusions` | JWT |
-| `GET\|PUT /players/:uuid/servers` | JWT |
-| `GET /health` | |
-| `GET /version` | |
-
-### Deploying the central server
-
-```sh
-cd server
-cp .env.example .env       # set JWT_SECRET (openssl rand -hex 32), DOMAIN, and the rest
-docker compose up -d --build
-```
-
-The bundled Compose stack runs the API behind Caddy, which obtains HTTPS automatically for `DOMAIN`. The SQLite database lives in `server/data/`.
-
-`COMPOSE_FILE` in `.env` picks the optional extras:
-
-- `compose.observability.yaml`: a Grafana dashboard on `STATS_DOMAIN` with player counts, mod/loader/Minecraft versions, traffic, latency, auth failures and searchable logs. VictoriaLogs keeps the logs (30 days), VictoriaMetrics keeps the stats (1 year). Log in as `admin` with `GRAFANA_ADMIN_PASSWORD`.
-- `compose.backup.yaml`: Litestream streams every database change to S3-compatible storage. Restore instructions are at the top of that file.
-
-#### Updating without downtime
-
-CI (`.github/workflows/server.yml`) tests the server and publishes `ghcr.io/whitemcwizard/universal-settings-server` with a `sha-<commit>` tag and `latest` on every push to `main`. On the server:
-
-```sh
-git pull && server/deploy.sh               # latest
-server/deploy.sh sha-1a2b3c4               # a specific build, also how you roll back
-```
-
-`deploy.sh` starts the new container next to the old one, waits for its healthcheck, then stops the old one while Caddy retries requests on the new one. If the new one never becomes healthy, the old one keeps running.
-
-To let CI deploy on its own, set the repo variable `DEPLOY_HOST` and the secrets `DEPLOY_SSH_KEY` (a private key allowed to log in) and `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan <host>`). Optional variables: `DEPLOY_USER` (default `root`) and `DEPLOY_PATH` (default `/root/Universal-Settings`).
-
-Because the old and new versions briefly share the database, **migrations must keep old code working**: add columns and tables, never rename or drop in the same release. Remove things one release later, once nothing reads them.
+Bug reports and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how the project is laid out, how to build every version, and how to run the mod against a local server.
 
 ## License
 
