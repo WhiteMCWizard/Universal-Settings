@@ -57,12 +57,15 @@ def ts(title, targets, x, w, h=8, desc="", unit="short", stack=False):
                  options={"legend": {"displayMode": "list", "placement": "bottom", "showLegend": True},
                           "tooltip": {"mode": "multi", "sort": "desc"}})
 
-def pie(title, target, x, w, h=8, desc=""):
+def pie(title, target, x, w, h=8, desc="", no_value=None):
+    defaults = {"unit": "short"}
+    if no_value:
+        defaults["noValue"] = no_value
     return panel("piechart", title, [target], x, w, h, desc,
                  options={"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": True},
                           "pieType": "donut", "legend": {"displayMode": "table", "placement": "right", "showLegend": True, "values": ["value", "percent"]},
                           "tooltip": {"mode": "single"}},
-                 fieldConfig={"defaults": {"unit": "short"}, "overrides": []})
+                 fieldConfig={"defaults": defaults, "overrides": []})
 
 def table(title, target, x, w, h=8, desc="", sort_by=None):
     # stats queries come back prometheus-style, one frame per (group, metric);
@@ -106,7 +109,9 @@ stat("Players seen", vl(APP + " player:* | stats count_uniq(player) players", "s
      desc="Distinct players that made any request in the selected range.", color="green")
 pie("Mod versions", vl(APP + " client:mod | stats by (mod_version) count_uniq(player) players", "stats", "{{mod_version}}"), 4, 7,
     desc="Distinct players per mod version. Only clients that send the UniversalSettings User-Agent.")
-pie("Loaders", vl(APP + " client:mod | stats by (loader) count_uniq(player) players", "stats", "{{loader}}"), 11, 6)
+pie("Loaders", vl(APP + " loader:* | stats by (loader) count_uniq(player) players", "stats", "{{loader}}"), 11, 6,
+    desc="Only clients that send the full User-Agent (the release after 0.2.0). Older ones only report their mod version.",
+    no_value="Waiting for clients newer than 0.2.0")
 pie("Minecraft versions", vl(APP + " mc_version:* | stats by (mc_version) count_uniq(player) players", "stats", "{{mc_version}}"), 17, 7)
 y += 8
 
