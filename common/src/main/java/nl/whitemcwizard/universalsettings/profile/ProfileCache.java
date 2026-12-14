@@ -26,6 +26,9 @@ public final class ProfileCache {
 
     private static ProfileCache instance;
 
+    // Undashed UUID of the account these profiles belong to; null in caches
+    // written before the field existed.
+    private String accountUuid;
     private List<Entry> profiles = new ArrayList<>();
 
     public static synchronized ProfileCache get() {
@@ -33,6 +36,21 @@ public final class ProfileCache {
             instance = load();
         }
         return instance;
+    }
+
+    /**
+     * Makes this the cache of {@code uuid}'s profiles, emptying it when it holds
+     * another account's. An unowned cache is adopted unless {@code accountSwitched}.
+     */
+    public synchronized void claimForAccount(String uuid, boolean accountSwitched) {
+        if (uuid.equals(accountUuid)) {
+            return;
+        }
+        if (accountUuid != null || accountSwitched) {
+            profiles = new ArrayList<>();
+        }
+        accountUuid = uuid;
+        save();
     }
 
     public synchronized void replaceAll(List<Entry> entries) {

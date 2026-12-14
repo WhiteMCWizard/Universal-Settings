@@ -12,7 +12,7 @@ A fresh instance pulls your settings the moment it launches. Change something on
 - **Your multiplayer server list**, shared across your whole account, per profile, or not at all.
 - **Works across game versions.** Settings that got renamed between Minecraft versions are translated for you, so a 1.20.1 instance and a 26.4 instance can share one setup.
 - **Profiles.** Keep a few named setups (say `default` and `laptop`) and pick which one each install uses.
-- **Ignore what shouldn't sync.** Fullscreen, resolution and sound device stay local by default. You can ignore any other setting on this install only, for one profile, or everywhere.
+- **Ignore what shouldn't sync.** Fullscreen, resolution, sound device and graphics API stay local by default. You can ignore any other setting on this install only, for one profile, or everywhere.
 - **No accounts, no passwords.** The mod proves who you are with the same Mojang handshake you use to join multiplayer servers, so only you can read or change your settings.
 
 ## Supported versions
@@ -35,7 +35,9 @@ Install it and launch the game. That's it.
 
 - **First launch, nothing synced yet:** your current settings get uploaded as your `default` profile.
 - **First launch on another install:** your synced settings are applied right away. If that install already has its own customized settings, you're asked once whether to keep them (they're uploaded as a new profile) or switch to the synced ones.
-- **After that:** changes upload automatically, and every install loads the latest version when it starts.
+- **After that:** changes upload automatically. Every install loads the latest version when it starts, and a running game picks up changes from your other installs every few minutes.
+- **Resource packs you don't have on one install** stay in your synced pack list, so that install doesn't remove them from your others.
+- **Another Minecraft account on the same install** starts fresh with the first-launch steps above, so nothing carries over between accounts.
 
 Everything else lives under **Options → Profiles** (top right of the options screen):
 
@@ -44,6 +46,8 @@ Everything else lives under **Options → Profiles** (top right of the options s
 - **Server list:** *Account* (one list everywhere, the default), *Per profile*, or *Off*
 
 Playing offline or in a cracked launcher? Syncing pauses for that session and your local settings are left alone.
+
+Sync server down? You keep playing with your last synced settings, and anything you change uploads once the server is back. The game keeps checking every few minutes, so there's no need to restart.
 
 ## Privacy
 

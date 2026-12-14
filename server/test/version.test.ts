@@ -21,8 +21,8 @@ describe('version', () => {
     expect(res.json()).toEqual({ version: SERVER_VERSION, protocol: PROTOCOL_VERSION });
   });
 
-  it('exposes the current protocol (2) and the package version', async () => {
-    expect(PROTOCOL_VERSION).toBe(2);
+  it('exposes the current protocol (3) and the package version', async () => {
+    expect(PROTOCOL_VERSION).toBe(3);
     expect(SERVER_VERSION).toMatch(/^\d+\.\d+\.\d+/);
   });
 });

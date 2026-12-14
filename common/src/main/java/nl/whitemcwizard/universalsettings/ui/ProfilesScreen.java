@@ -178,6 +178,10 @@ public class ProfilesScreen extends Screen {
                 this::showError);
     }
 
+    private List<String> profileNames() {
+        return profiles == null ? List.of() : profiles.stream().map(ProfileSummary::name).toList();
+    }
+
     private void use() {
         setStatus(null);
         SyncManager.get().switchToProfile(selectedName, () -> ifCurrent(() -> {
@@ -195,6 +199,7 @@ public class ProfilesScreen extends Screen {
         String name = selectedName;
         Screens.set(this.minecraft,new NameProfileScreen(this,
                 Component.translatable("universalsettings.profiles.renameTitle", name), name,
+                profileNames().stream().filter(other -> !other.equals(name)).toList(),
                 newName -> {
                     setStatus(null);
                     selectedName = newName;
@@ -205,7 +210,7 @@ public class ProfilesScreen extends Screen {
     private void duplicate() {
         String name = selectedName;
         Screens.set(this.minecraft,new NameProfileScreen(this,
-                Component.translatable("universalsettings.profiles.duplicateTitle", name), name + " 2",
+                Component.translatable("universalsettings.profiles.duplicateTitle", name), name + " 2", profileNames(),
                 newName -> {
                     setStatus(null);
                     SyncManager.get().duplicateProfile(name, newName, () -> ifCurrent(this::refresh), this::showError);
@@ -214,7 +219,7 @@ public class ProfilesScreen extends Screen {
 
     private void newProfile() {
         Screens.set(this.minecraft,new NameProfileScreen(this,
-                Component.translatable("universalsettings.profiles.newTitle"), "",
+                Component.translatable("universalsettings.profiles.newTitle"), "", profileNames(),
                 name -> {
                     setStatus(null);
                     SyncManager.get().createProfileFromDefaults(name, () -> ifCurrent(this::refresh), this::showError);

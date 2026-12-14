@@ -117,6 +117,60 @@ describe('profiles', () => {
     expect(res.json().name).toBe('laptop');
   });
 
+  it('reads a profile literally named "default" by name, even when it is not the default', async () => {
+    const token = await getToken(UUID);
+    await putProfile(token, 'default', { fov: '70' });
+    await putProfile(token, 'litematica', { fov: '110' });
+    await app.inject({
+      method: 'POST',
+      url: `/players/${UUID}/default`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { name: 'litematica' },
+    });
+
+    const byName = await getAuthed(token, `/players/${UUID}/profiles/by-name/default`);
+    expect(byName.statusCode).toBe(200);
+    expect(byName.json().name).toBe('default');
+    expect(byName.json().options.fov).toBe('70');
+    expect(byName.json().isDefault).toBe(false);
+
+    // The default route still means "whichever profile is the default".
+    const def = await getAuthed(token, `/players/${UUID}/profiles/default`);
+    expect(def.json().name).toBe('litematica');
+  });
+
+  it('reads profiles named like the by-name segment through both routes', async () => {
+    const token = await getToken(UUID);
+    await putProfile(token, 'by-name', { fov: '80' });
+    expect((await getAuthed(token, `/players/${UUID}/profiles/by-name`)).json().name).toBe('by-name');
+    expect((await getAuthed(token, `/players/${UUID}/profiles/by-name/by-name`)).json().name).toBe('by-name');
+    expect((await getAuthed(token, `/players/${UUID}/profiles/by-name/missing`)).statusCode).toBe(404);
+  });
+
+  it('hides machine-bound keys from clients before protocol 3 only', async () => {
+    const token = await getToken(UUID);
+    await putProfile(token, 'default', { fov: '90', preferredGraphicsBackend: '"vulkan"', exclusiveFullscreen: 'true' });
+    const url = `/players/${UUID}/profiles/by-name/default`;
+
+    const legacy = await getAuthed(token, `/players/${UUID}/profiles/default`);
+    expect(legacy.json().options).toEqual({ fov: '90' });
+
+    const old = await app.inject({
+      method: 'GET',
+      url,
+      headers: { authorization: `Bearer ${token}`, 'x-universal-settings-protocol': '2' },
+    });
+    expect(old.json().options).toEqual({ fov: '90' });
+
+    const current = await app.inject({
+      method: 'GET',
+      url,
+      headers: { authorization: `Bearer ${token}`, 'x-universal-settings-protocol': '3' },
+    });
+    expect(current.json().options.preferredGraphicsBackend).toBe('"vulkan"');
+    expect(current.json().options.exclusiveFullscreen).toBe('true');
+  });
+
   it('upserts on repeated PUT instead of duplicating', async () => {
     const token = await getToken(UUID);
     await putProfile(token, 'default', { fov: '90' });

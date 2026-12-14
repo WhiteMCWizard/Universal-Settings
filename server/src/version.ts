@@ -11,4 +11,6 @@ export const SERVER_VERSION = pkg.version;
 // Bump whenever the client starts *requiring* a new server capability:
 //   1 — original 0.1.0 server (auth, profiles, exclusions)
 //   2 — 0.1.1: account server-list endpoints (/players/:uuid/servers) + /version
-export const PROTOCOL_VERSION = 2;
+//   3 — 0.2.2: GET /players/:uuid/profiles/by-name/:name (a profile named
+//       "default" no longer collides with the default-profile route)
+export const PROTOCOL_VERSION = 3;

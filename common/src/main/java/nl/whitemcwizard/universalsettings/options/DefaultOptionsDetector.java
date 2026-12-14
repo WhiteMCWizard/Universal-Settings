@@ -20,15 +20,17 @@ import java.util.Set;
 public final class DefaultOptionsDetector {
 
     // Keys the game or the mod loader rewrites without the player touching a
-    // setting (tutorial bookkeeping, loader-injected resource packs); they must
-    // not turn a default install into a first-run prompt.
+    // setting (tutorial bookkeeping, loader-injected resource packs, and on
+    // 26.1.2 exclusiveFullscreen, which the game turns on at startup for languages
+    // without an IME); they must not turn a default install into a first-run prompt.
     private static final Set<String> ENVIRONMENT_MANAGED = Set.of(
             "onboardAccessibility",
             "tutorialStep",
             "joinedFirstServer",
             "lastServer",
             "resourcePacks",
-            "incompatibleResourcePacks"
+            "incompatibleResourcePacks",
+            "exclusiveFullscreen"
     );
 
     // Since 1.21.9 the Minecraft constructor applies the default graphics preset

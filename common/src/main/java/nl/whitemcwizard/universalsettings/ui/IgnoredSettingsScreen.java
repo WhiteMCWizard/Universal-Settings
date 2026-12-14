@@ -87,6 +87,7 @@ public class IgnoredSettingsScreen extends Screen {
     private boolean globalDirty;
 
     private final List<String> allKeys;
+    private final Map<String, String> labels = new java.util.HashMap<>();
     private SettingsList list;
     private EditBox search;
 
@@ -98,6 +99,8 @@ public class IgnoredSettingsScreen extends Screen {
         this.profileSet = new LinkedHashSet<>(config.profileExclusions);
         this.globalSet = new LinkedHashSet<>(config.globalExclusions);
         this.allKeys = collectKeys();
+        allKeys.forEach(key -> labels.put(key, SettingLabels.of(key)));
+        allKeys.sort((a, b) -> String.CASE_INSENSITIVE_ORDER.compare(labels.get(a), labels.get(b)));
     }
 
     /** Every known settings key: the local options file plus everything already excluded. */
@@ -278,7 +281,8 @@ public class IgnoredSettingsScreen extends Screen {
         void filter(String query) {
             String needle = query.trim().toLowerCase(Locale.ROOT);
             List<Entry> entries = allKeys.stream()
-                    .filter(key -> needle.isEmpty() || key.toLowerCase(Locale.ROOT).contains(needle))
+                    .filter(key -> needle.isEmpty() || key.toLowerCase(Locale.ROOT).contains(needle)
+                            || labels.get(key).toLowerCase(Locale.ROOT).contains(needle))
                     .map(Entry::new)
                     .toList();
             replaceEntries(entries);
@@ -295,10 +299,12 @@ public class IgnoredSettingsScreen extends Screen {
         private class Entry extends ContainerObjectSelectionList.Entry<Entry> {
 
             private final String key;
+            private final String label;
             private final Map<Scope, Button> scopeButtons = new LinkedHashMap<>();
 
             Entry(String key) {
                 this.key = key;
+                this.label = labels.get(key);
                 List<Scope> scopes = ModConfig.get().activeProfile != null
                         ? List.of(Scope.SYNCED, Scope.INSTANCE, Scope.PROFILE, Scope.EVERYWHERE)
                         : List.of(Scope.SYNCED, Scope.INSTANCE, Scope.EVERYWHERE);
@@ -314,6 +320,15 @@ public class IgnoredSettingsScreen extends Screen {
             private void select(Scope scope) {
                 setScope(key, scope);
                 updatePressed();
+            }
+
+            /** The label cut to {@code maxWidth} so it never runs under the scope buttons. */
+            private Component fitted(int maxWidth) {
+                var font = IgnoredSettingsScreen.this.font;
+                if (font.width(label) <= maxWidth) {
+                    return Component.literal(label);
+                }
+                return Component.literal(font.plainSubstrByWidth(label, maxWidth - font.width("…")) + "…");
             }
 
             /** The current scope's button is disabled, which reads as "pressed". */
@@ -336,7 +351,7 @@ public class IgnoredSettingsScreen extends Screen {
                     button.extractRenderState(graphics);
                     x -= 2;
                 }
-                graphics.text(IgnoredSettingsScreen.this.font, Component.literal(key),
+                graphics.text(IgnoredSettingsScreen.this.font, fitted(x - this.getContentX()),
                         this.getContentX(), this.getContentYMiddle() - 9 / 2, -1);
             }
             //?} else if >=26.1 {
@@ -352,7 +367,7 @@ public class IgnoredSettingsScreen extends Screen {
                     button.extractRenderState(graphics, mouseX, mouseY, a);
                     x -= 2;
                 }
-                graphics.text(IgnoredSettingsScreen.this.font, Component.literal(key),
+                graphics.text(IgnoredSettingsScreen.this.font, fitted(x - this.getContentX()),
                         this.getContentX(), this.getContentYMiddle() - 9 / 2, -1);
             }
             *///?} else if >=1.21.9 {
@@ -368,7 +383,7 @@ public class IgnoredSettingsScreen extends Screen {
                     button.render(graphics, mouseX, mouseY, a);
                     x -= 2;
                 }
-                graphics.drawString(IgnoredSettingsScreen.this.font, Component.literal(key),
+                graphics.drawString(IgnoredSettingsScreen.this.font, fitted(x - this.getContentX()),
                         this.getContentX(), this.getContentYMiddle() - 9 / 2, -1);
             }
             *///?} else {
@@ -384,7 +399,7 @@ public class IgnoredSettingsScreen extends Screen {
                     button.render(graphics, mouseX, mouseY, a);
                     x -= 2;
                 }
-                graphics.drawString(IgnoredSettingsScreen.this.font, Component.literal(key),
+                graphics.drawString(IgnoredSettingsScreen.this.font, fitted(x - left),
                         left, top + rowHeight / 2 - 9 / 2, -1);
             }
             *///?}
