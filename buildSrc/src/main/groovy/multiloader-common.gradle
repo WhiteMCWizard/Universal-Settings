@@ -95,7 +95,7 @@ processResources {
             'minecraft_version_range_neoforge': versionProp('minecraft_version_range_neoforge'),
             'minecraft_version_range_fabric': versionProp('minecraft_version_range_fabric'),
             'fabric_version'               : versionProp('fabric_version'),
-            'fabric_loader_version'        : fabric_loader_version,
+            'fabric_loader_min'            : fabric_loader_min,
             'mod_name'                     : mod_name,
             'mod_author'                   : mod_author,
             'mod_id'                       : mod_id,
