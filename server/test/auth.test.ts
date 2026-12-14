@@ -56,3 +56,43 @@ describe('auth during a rollout', () => {
     expect((await verify(newApp, 'not-a-challenge')).statusCode).toBe(401);
   });
 });
+
+describe('mojang session check', () => {
+  let app: FastifyInstance;
+
+  beforeEach(async () => {
+    vi.resetModules();
+    app = await (await import('../src/app.js')).buildApp({
+      dbPath: join(dir, 'mojang.db'), jwtSecret: 'test-secret', authDisabled: false, rateLimit: false,
+    });
+    await app.ready();
+  });
+
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    await app.close();
+  });
+
+  function mojangAnswers(response: () => Promise<Response>) {
+    vi.stubGlobal('fetch', vi.fn(response));
+  }
+
+  it('rejects a session mojang has no join for', async () => {
+    mojangAnswers(async () => new Response(null, { status: 204 }));
+    expect((await verify(app, await challenge(app))).statusCode).toBe(401);
+  });
+
+  it('answers 503 when mojang is down, so clients retry', async () => {
+    mojangAnswers(async () => new Response('', { status: 503 }));
+    expect((await verify(app, await challenge(app))).statusCode).toBe(503);
+    mojangAnswers(async () => {
+      throw new TypeError('fetch failed');
+    });
+    expect((await verify(app, await challenge(app))).statusCode).toBe(503);
+  });
+
+  it('issues a token when mojang confirms the join', async () => {
+    mojangAnswers(async () => Response.json({ id: UUID }));
+    expect((await verify(app, await challenge(app))).statusCode).toBe(200);
+  });
+});

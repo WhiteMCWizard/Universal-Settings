@@ -62,6 +62,8 @@ public class ModConfig {
     public String accountServersDatCache = null;
     public boolean firstRunDone = false;
     public String lastSyncedHash = "";
+    // Server updatedAt of the active profile as last read from the server (not
+    // as last written: a push only sends a diff, so its result isn't known here).
     public long lastSyncedAt = 0;
     public List<String> excludedKeys = new ArrayList<>(DEFAULT_EXCLUDED);
     // Default exclusions already added to excludedKeys, so a newly introduced one

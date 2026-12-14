@@ -3,6 +3,7 @@ package nl.whitemcwizard.universalsettings.sync;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import nl.whitemcwizard.universalsettings.Constants;
+import nl.whitemcwizard.universalsettings.auth.TransientAuthException;
 import nl.whitemcwizard.universalsettings.config.ModConfig;
 import nl.whitemcwizard.universalsettings.net.ApiClient;
 import nl.whitemcwizard.universalsettings.net.ClientInfo;
@@ -553,6 +554,7 @@ public class SyncManager {
     private static boolean isConnectivityError(Exception e) {
         for (Throwable t = e; t != null; t = t.getCause()) {
             if (t instanceof java.net.ConnectException
+                    || t instanceof TransientAuthException
                     || t instanceof java.net.UnknownHostException
                     || t instanceof java.net.SocketException
                     || t instanceof java.io.EOFException
@@ -697,7 +699,9 @@ public class SyncManager {
             Map<String, String> local = localSyncable(mc, remote.options());
             List<String> differing = new ArrayList<>();
             remote.options().forEach((key, value) -> {
-                if (local.containsKey(key) && !local.get(key).equals(value)) {
+                // The profile's own ignore list isn't installed until it's accepted.
+                if (local.containsKey(key) && !local.get(key).equals(value)
+                        && !remote.excludedKeys().contains(key)) {
                     differing.add(key);
                 }
             });
@@ -766,6 +770,9 @@ public class SyncManager {
             // Nothing on the sync server (e.g. all profiles were deleted): re-seed
             // from the current settings, like first run does.
             String name = config.activeProfile != null ? config.activeProfile : "default";
+            // The profile is gone, so the cached copy says nothing about the server:
+            // upload every setting, not a diff against what used to be there.
+            config.profileOptionsCache = new LinkedHashMap<>();
             doPush(mc, config, name);
             config.activeProfile = name;
             config.save();
@@ -870,7 +877,9 @@ public class SyncManager {
         // the profile just written.
         config.profileOptionsCache = base;
         config.lastSyncedHash = OptionsFileCodec.syncHash(base, serversDat);
-        config.lastSyncedAt = updatedAt;
+        // lastSyncedAt stays at the last version actually read: the server merged
+        // this diff into whatever it held, which may include another instance's
+        // changes this cache doesn't have, so the next live pull must fetch it.
         config.save();
         ProfileCache.get().update(new ProfileData(profileName, base, serversDat,
                 gameVersion(), updatedAt, List.of()), null);

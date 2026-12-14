@@ -102,6 +102,11 @@ export function registerAuthRoutes(app: FastifyInstance, db: Db, opts: AuthOptio
             { event: 'auth.failed', reason, mojang_status: joined.status, player: challenge.uuid },
             `auth failed: ${reason}`,
           );
+          // A Mojang outage says nothing about the session: answer 503 so clients
+          // retry instead of treating it as a rejected session.
+          if (reason === 'mojang_unavailable') {
+            return reply.code(503).send({ error: 'session server unavailable' });
+          }
           return reply.code(401).send({ error: 'session verification failed' });
         }
       }

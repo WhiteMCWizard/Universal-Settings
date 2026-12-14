@@ -59,7 +59,7 @@ public class SessionAuthenticator {
         } catch (Exception e) {
             if (isTransient(e)) {
                 Constants.LOG.warn("Session handshake could not reach the server, will retry: {}", e.toString());
-                throw e instanceof IOException io ? io : new IOException("session handshake failed", e);
+                throw e instanceof IOException io ? io : new TransientAuthException("session handshake failed", e);
             }
             Constants.LOG.warn("Session handshake failed, sync is disabled this session: {}", e.toString());
             authFailed = true;
