@@ -74,7 +74,7 @@ describe('metrics', () => {
     expect(sample(res.body, 'universalsettings_players_new{window="30d"}')).toBe(2);
     expect(sample(res.body, 'universalsettings_profiles')).toBe(1);
     expect(sample(res.body, 'universalsettings_profiles_by_game_version{game_version="26.4"}')).toBe(1);
-    expect(res.body).toMatch(/^universalsettings_build_info\{version="[^"]+",protocol="2"\} 1$/m);
+    expect(res.body).toMatch(/^universalsettings_build_info\{version="[^"]+",protocol="3"\} 1$/m);
   });
 
   it('hides from anything that came through the reverse proxy', async () => {

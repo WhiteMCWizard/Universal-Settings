@@ -1,5 +1,7 @@
 package nl.whitemcwizard.universalsettings.options;
 
+import com.google.gson.Gson;
+import com.google.gson.reflect.TypeToken;
 import nl.whitemcwizard.universalsettings.config.ModConfig;
 
 import java.io.IOException;
@@ -8,8 +10,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -19,7 +24,61 @@ import java.util.TreeMap;
  */
 public final class OptionsFileCodec {
 
+    // Vanilla writes the pack lists with a plain Gson, so this matches its encoding.
+    private static final Gson GSON = new Gson();
+    private static final List<String> PACK_LIST_KEYS = List.of("resourcePacks", "incompatibleResourcePacks");
+
     private OptionsFileCodec() {
+    }
+
+    /**
+     * Puts packs from the synced lists back into {@code local}'s lists when this
+     * install doesn't have them. Vanilla drops a selected pack that doesn't exist
+     * from options.txt on load, which must not read as "the player turned it off"
+     * and wipe it from every other install. A pack that is installed here but not
+     * selected was turned off, so it stays out. Restored packs keep their position
+     * relative to the pack before them in the synced order.
+     */
+    public static void keepUninstalledPacks(Map<String, String> local, Map<String, String> synced,
+                                            Collection<String> installed) {
+        for (String key : PACK_LIST_KEYS) {
+            List<String> localPacks = readPackList(local.get(key));
+            List<String> syncedPacks = readPackList(synced.get(key));
+            if (localPacks == null || syncedPacks == null) {
+                continue;
+            }
+            List<String> merged = new ArrayList<>(localPacks);
+            for (int i = 0; i < syncedPacks.size(); i++) {
+                String pack = syncedPacks.get(i);
+                if (merged.contains(pack) || installed.contains(pack)) {
+                    continue;
+                }
+                int position = 0;
+                for (int j = i - 1; j >= 0; j--) {
+                    int previous = merged.indexOf(syncedPacks.get(j));
+                    if (previous >= 0) {
+                        position = previous + 1;
+                        break;
+                    }
+                }
+                merged.add(position, pack);
+            }
+            if (!merged.equals(localPacks)) {
+                local.put(key, GSON.toJson(merged));
+            }
+        }
+    }
+
+    private static List<String> readPackList(String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            return GSON.fromJson(value, new TypeToken<List<String>>() {
+            }.getType());
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     public static LinkedHashMap<String, String> parse(Path file) throws IOException {

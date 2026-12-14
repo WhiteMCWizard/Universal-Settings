@@ -12,9 +12,10 @@ public class Constants {
 	/**
 	 * Sync protocol this client speaks. Bumped when the client starts requiring a
 	 * new server capability; the client warns when the server reports a lower one.
-	 * 1 = 0.1.0 baseline; 2 = account server-list endpoints + /version.
+	 * 1 = 0.1.0 baseline; 2 = account server-list endpoints + /version;
+	 * 3 = profiles read by name via /profiles/by-name/{name}.
 	 */
-	public static final int PROTOCOL_VERSION = 2;
+	public static final int PROTOCOL_VERSION = 3;
 
 	/** The central sync server operated by the mod author; overridable via config. */
 	public static final String DEFAULT_SERVER_URL = "https://universalsettings.whitemcwizard.nl";

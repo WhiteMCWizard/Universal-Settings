@@ -3,7 +3,6 @@ package nl.whitemcwizard.universalsettings.net;
 import com.google.gson.Gson;
 import nl.whitemcwizard.universalsettings.Constants;
 import nl.whitemcwizard.universalsettings.auth.SessionAuthenticator;
-import nl.whitemcwizard.universalsettings.Constants;
 import nl.whitemcwizard.universalsettings.config.ModConfig;
 import nl.whitemcwizard.universalsettings.platform.Services;
 import nl.whitemcwizard.universalsettings.profile.AccountServers;
@@ -43,27 +42,78 @@ public class ApiClient {
         return auth;
     }
 
+    // Whether the server has the by-name profile route (protocol 3). Unknown
+    // until the first by-name request; an older server answers it with
+    // Fastify's route-not-found 404.
+    private volatile Boolean byNameRoute;
+
     /**
      * Fetches a profile; {@code name == null} fetches the default. The game
      * version lets the server translate option keys to this version's dialect.
      */
     public Optional<ProfileData> fetchProfile(UUID uuid, String name, String gameVersion)
             throws IOException, InterruptedException {
-        String path = "/players/" + undashed(uuid) + "/profiles/"
-                + (name == null ? "default" : encodeName(name))
-                + "?gameVersion=" + URLEncoder.encode(gameVersion, StandardCharsets.UTF_8);
+        String query = "?gameVersion=" + URLEncoder.encode(gameVersion, StandardCharsets.UTF_8);
+        String base = "/players/" + undashed(uuid) + "/profiles/";
+        if (name == null) {
+            return getProfile(base + "default" + query);
+        }
+        if (!Boolean.FALSE.equals(byNameRoute)) {
+            String path = base + "by-name/" + encodeName(name) + query;
+            HttpResponse<String> response = sendAuthed(token -> builder(path)
+                    .header("Authorization", "Bearer " + token)
+                    .GET()
+                    .build());
+            if (!isRouteNotFound(response)) {
+                byNameRoute = true;
+                return checkName(readProfile(response, "GET " + path), name);
+            }
+            byNameRoute = false;
+        }
+        // Servers before protocol 3 serve the default profile at /profiles/default,
+        // which shadows a profile named "default"; checkName refuses that mix-up
+        // instead of handing back (and later overwriting) the wrong profile.
+        return checkName(getProfile(base + encodeName(name) + query), name);
+    }
+
+    private Optional<ProfileData> getProfile(String path) throws IOException, InterruptedException {
         HttpResponse<String> response = sendAuthed(token -> builder(path)
                 .header("Authorization", "Bearer " + token)
                 .GET()
                 .build());
+        return readProfile(response, "GET " + path);
+    }
+
+    private Optional<ProfileData> readProfile(HttpResponse<String> response, String what) throws IOException {
         if (response.statusCode() == 404) {
             return Optional.empty();
         }
-        expectOk(response, "GET " + path);
+        expectOk(response, what);
         ProfileDto dto = gson.fromJson(response.body(), ProfileDto.class);
         byte[] serversDat = dto.serversDat == null ? null : Base64.getDecoder().decode(dto.serversDat);
         return Optional.of(new ProfileData(dto.name, dto.options, serversDat, dto.gameVersion, dto.updatedAt,
                 dto.excludedKeys == null ? List.of() : dto.excludedKeys));
+    }
+
+    private static Optional<ProfileData> checkName(Optional<ProfileData> profile, String name) throws IOException {
+        if (profile.isPresent() && !name.equals(profile.get().name())) {
+            throw new IOException("The sync server returned profile '" + profile.get().name()
+                    + "' when asked for '" + name + "'; it needs an update to read this profile");
+        }
+        return profile;
+    }
+
+    /** Fastify's own 404 for a path no route matches, as opposed to the server's "profile not found". */
+    private boolean isRouteNotFound(HttpResponse<String> response) {
+        if (response.statusCode() != 404) {
+            return false;
+        }
+        try {
+            RouteNotFoundDto dto = gson.fromJson(response.body(), RouteNotFoundDto.class);
+            return dto != null && dto.message != null && dto.message.startsWith("Route ");
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public List<ProfileSummary> listProfiles(UUID uuid) throws IOException, InterruptedException {
@@ -288,6 +338,10 @@ public class ApiClient {
 
     private static class ErrorDto {
         String error;
+    }
+
+    private static class RouteNotFoundDto {
+        String message;
     }
 
     private static String undashed(UUID uuid) {

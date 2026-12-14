@@ -122,7 +122,8 @@ Works out of the box. Caddy only trusts the `CF-Connecting-IP` header when a req
 | Method and path | Auth |
 |---|---|
 | `POST /auth/challenge`, `POST /auth/verify` | none, rate limited |
-| `GET /players/:uuid/profiles[/default\|/:name]` | JWT |
+| `GET /players/:uuid/profiles[/default\|/by-name/:name]` | JWT |
+| `GET /players/:uuid/profiles/:name` (clients before protocol 3; can't reach a profile named `default`) | JWT |
 | `PUT /players/:uuid/profiles/:name` | JWT |
 | `POST /players/:uuid/default` | JWT |
 | `POST /players/:uuid/profiles/:name/rename` | JWT |

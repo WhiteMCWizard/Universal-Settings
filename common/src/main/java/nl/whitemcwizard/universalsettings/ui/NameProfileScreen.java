@@ -15,6 +15,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
+import java.util.Collection;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
@@ -26,15 +28,27 @@ public class NameProfileScreen extends Screen {
     private final Screen parent;
     private final String initialValue;
     private final Consumer<String> onConfirm;
+    // Names that would overwrite an existing profile.
+    private final Set<String> takenNames;
     private EditBox nameBox;
     private StringWidget errorWidget;
     private Button doneButton;
 
     public NameProfileScreen(Screen parent, Component title, String initialValue, Consumer<String> onConfirm) {
+        this(parent, title, initialValue, Set.of(), onConfirm);
+    }
+
+    public NameProfileScreen(Screen parent, Component title, String initialValue,
+                             Collection<String> takenNames, Consumer<String> onConfirm) {
         super(title);
         this.parent = parent;
         this.initialValue = initialValue;
+        this.takenNames = Set.copyOf(takenNames);
         this.onConfirm = onConfirm;
+    }
+
+    private boolean isTaken(String name) {
+        return takenNames.contains(name);
     }
 
     @Override
@@ -83,16 +97,20 @@ public class NameProfileScreen extends Screen {
     private void validate(String value) {
         String name = value.trim();
         boolean valid = VALID_NAME.matcher(name).matches();
-        doneButton.active = valid;
-        errorWidget.setMessage(!valid && !name.isEmpty()
-                ? Component.translatable("universalsettings.profiles.invalidName")
-                        .withStyle(ChatFormatting.RED)
-                : Component.empty());
+        boolean taken = valid && isTaken(name);
+        doneButton.active = valid && !taken;
+        Component error = Component.empty();
+        if (taken) {
+            error = Component.translatable("universalsettings.profiles.nameTaken").withStyle(ChatFormatting.RED);
+        } else if (!valid && !name.isEmpty()) {
+            error = Component.translatable("universalsettings.profiles.invalidName").withStyle(ChatFormatting.RED);
+        }
+        errorWidget.setMessage(error);
     }
 
     private void confirm() {
         String name = nameBox.getValue().trim();
-        if (!VALID_NAME.matcher(name).matches()) {
+        if (!VALID_NAME.matcher(name).matches() || isTaken(name)) {
             return;
         }
         Screens.set(this.minecraft,parent);

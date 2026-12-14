@@ -30,10 +30,34 @@ function summary(row: ProfileRow, defaultProfileId: number | null) {
   };
 }
 
-function fullProfile(row: ProfileRow, defaultProfileId: number | null, forGameVersion: string | null) {
+// Machine-bound settings that clients before protocol 3 would apply blindly: a
+// synced preferredGraphicsBackend can crash a machine that needs OpenGL before
+// the title screen, leaving no way to ignore it in game. Protocol 3+ clients
+// ignore these locally by default, so they still get the stored values.
+const HIDDEN_FROM_LEGACY_CLIENTS = ['preferredGraphicsBackend', 'exclusiveFullscreen'];
+
+/** The sync protocol the client announced; clients that send none predate the header. */
+function clientProtocol(request: FastifyRequest): number {
+  const header = request.headers['x-universal-settings-protocol'];
+  const value = Number.parseInt(Array.isArray(header) ? header[0] : (header ?? ''), 10);
+  return Number.isFinite(value) ? value : 1;
+}
+
+function fullProfile(
+  row: ProfileRow,
+  defaultProfileId: number | null,
+  forGameVersion: string | null,
+  protocol: number,
+) {
+  const options = presentFor(JSON.parse(row.options_json) as Record<string, string>, forGameVersion);
+  if (protocol < 3) {
+    for (const key of HIDDEN_FROM_LEGACY_CLIENTS) {
+      delete options[key];
+    }
+  }
   return {
     ...summary(row, defaultProfileId),
-    options: presentFor(JSON.parse(row.options_json) as Record<string, string>, forGameVersion),
+    options,
     serversDat: row.servers_dat ? Buffer.from(row.servers_dat).toString('base64') : null,
     excludedKeys: row.excluded_keys ? (JSON.parse(row.excluded_keys) as string[]) : [],
   };
@@ -107,23 +131,35 @@ export function registerProfileRoutes(app: FastifyInstance, db: Db) {
       if (!row) {
         return reply.code(404).send({ error: 'no default profile' });
       }
-      return fullProfile(row, player.default_profile_id, gameVersion ?? null);
+      return fullProfile(row, player.default_profile_id, gameVersion ?? null, clientProtocol(request));
     },
   );
 
+  async function getProfileByName(request: FastifyRequest, reply: FastifyReply) {
+    const { uuid, name } = request.params as UuidNameParams;
+    const { gameVersion } = request.query as ProfileGetQuery;
+    const player = getPlayer.get(uuid) as unknown as PlayerRow | undefined;
+    const row = getProfile.get(uuid, name) as unknown as ProfileRow | undefined;
+    if (!row) {
+      return reply.code(404).send({ error: 'profile not found' });
+    }
+    return fullProfile(row, player?.default_profile_id ?? null, gameVersion ?? null, clientProtocol(request));
+  }
+
+  // A profile literally named "default" can't be read through /profiles/:name,
+  // because the static /profiles/default route ("whichever profile is the
+  // default") wins. Clients from protocol 3 read profiles by name here instead.
+  app.get(
+    '/players/:uuid/profiles/by-name/:name',
+    { preHandler: requireOwner, schema: { params: UUID_PARAM_SCHEMA, querystring: PROFILE_GET_QUERY_SCHEMA } },
+    getProfileByName,
+  );
+
+  // Kept for clients before protocol 3.
   app.get(
     '/players/:uuid/profiles/:name',
     { preHandler: requireOwner, schema: { params: UUID_PARAM_SCHEMA, querystring: PROFILE_GET_QUERY_SCHEMA } },
-    async (request, reply) => {
-      const { uuid, name } = request.params as UuidNameParams;
-      const { gameVersion } = request.query as ProfileGetQuery;
-      const player = getPlayer.get(uuid) as unknown as PlayerRow | undefined;
-      const row = getProfile.get(uuid, name) as unknown as ProfileRow | undefined;
-      if (!row) {
-        return reply.code(404).send({ error: 'profile not found' });
-      }
-      return fullProfile(row, player?.default_profile_id ?? null, gameVersion ?? null);
-    },
+    getProfileByName,
   );
 
   app.put(

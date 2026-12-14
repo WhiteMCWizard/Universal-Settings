@@ -27,8 +27,16 @@ public class ModConfig {
     // the first-run check think a fresh instance had customized settings.
     private static final Set<String> FORCE_EXCLUDED = Set.of("version", "startedCleanly");
 
-    // Truly machine-bound settings that stay local by default.
+    // Truly machine-bound settings that stay local by default. The graphics
+    // backend can crash a machine whose GPU needs the other one before the title
+    // screen; exclusiveFullscreen is monitor-bound and flipped by the game itself.
     private static final List<String> DEFAULT_EXCLUDED = List.of(
+            "fullscreen", "fullscreenResolution", "overrideWidth", "overrideHeight",
+            "soundDevice", "preferredGraphicsBackend", "exclusiveFullscreen"
+    );
+    // What DEFAULT_EXCLUDED held before seededDefaultExclusions existed; configs
+    // from then were seeded with exactly these.
+    private static final List<String> LEGACY_DEFAULT_EXCLUDED = List.of(
             "fullscreen", "fullscreenResolution", "overrideWidth", "overrideHeight",
             "soundDevice"
     );
@@ -56,6 +64,14 @@ public class ModConfig {
     public String lastSyncedHash = "";
     public long lastSyncedAt = 0;
     public List<String> excludedKeys = new ArrayList<>(DEFAULT_EXCLUDED);
+    // Default exclusions already added to excludedKeys, so a newly introduced one
+    // reaches existing configs once while one the player removed stays removed.
+    // No initializer: Gson keeps initializers for keys missing from the file, which
+    // would make a config from before this field look already seeded.
+    public List<String> seededDefaultExclusions;
+    // Undashed UUID of the account this instance's sync state belongs to. Every
+    // per-account field here is reset when another account launches the instance.
+    public String accountUuid = null;
     // Server-side exclusion lists, cached locally so offline sessions filter the
     // same way; profileExclusions tracks the active profile.
     public List<String> profileExclusions = new ArrayList<>();
@@ -81,15 +97,57 @@ public class ModConfig {
                 Constants.LOG.error("Failed to read {}, using defaults", path, e);
             }
         }
-        if (instance == null) {
+        boolean fresh = instance == null;
+        if (fresh) {
             instance = new ModConfig();
         }
         // Migrate the legacy on/off toggle into the three-way mode on first load.
         if (instance.serversMode == null) {
             instance.serversMode = instance.syncServers ? SERVERS_ACCOUNT : SERVERS_OFF;
         }
+        if (instance.excludedKeys == null) {
+            instance.excludedKeys = new ArrayList<>(DEFAULT_EXCLUDED);
+        }
+        if (instance.seededDefaultExclusions == null) {
+            instance.seededDefaultExclusions = new ArrayList<>(fresh ? DEFAULT_EXCLUDED : LEGACY_DEFAULT_EXCLUDED);
+        }
+        for (String key : DEFAULT_EXCLUDED) {
+            if (!instance.seededDefaultExclusions.contains(key)) {
+                instance.seededDefaultExclusions.add(key);
+                if (!instance.excludedKeys.contains(key)) {
+                    instance.excludedKeys.add(key);
+                }
+            }
+        }
         // Write defaults on first launch so users can discover and edit the file.
         instance.save();
+    }
+
+    /**
+     * Points this instance's sync state at {@code uuid}. When it belonged to another
+     * account, everything learned from that account is dropped so its active
+     * profile, exclusions and caches can't leak into the new one, and the new
+     * account goes through the first-run flow. Returns whether anything was reset.
+     * A config from before this field existed is adopted as is.
+     */
+    public synchronized boolean claimForAccount(String uuid) {
+        if (uuid.equals(accountUuid)) {
+            return false;
+        }
+        boolean switched = accountUuid != null;
+        accountUuid = uuid;
+        if (switched) {
+            activeProfile = null;
+            firstRunDone = false;
+            lastSyncedHash = "";
+            lastSyncedAt = 0;
+            profileExclusions = new ArrayList<>();
+            globalExclusions = new ArrayList<>();
+            profileOptionsCache = new LinkedHashMap<>();
+            accountServersDatCache = null;
+        }
+        save();
+        return switched;
     }
 
     /** Whether the multiplayer server list syncs at all (any mode but OFF). */

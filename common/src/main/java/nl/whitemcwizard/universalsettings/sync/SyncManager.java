@@ -24,10 +24,14 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -41,6 +45,10 @@ import java.util.function.Consumer;
  * background daemon thread; anything touching game state hops to the render thread.
  */
 public class SyncManager {
+
+    // How often a running game checks whether another instance changed the
+    // active profile, so two open instances don't keep overriding each other.
+    private static final long LIVE_PULL_MINUTES = 5;
 
     private static SyncManager instance;
 
@@ -59,9 +67,14 @@ public class SyncManager {
     private volatile boolean optionsFileExisted;
     private volatile boolean authFailedToastShown;
     private volatile boolean serverTooOldToastShown;
-    private volatile ProfileData pendingPrompt;
+    private volatile PendingPrompt pendingPrompt;
     private volatile boolean offline;
     private volatile boolean reconcileScheduled;
+    private volatile boolean livePullScheduled;
+
+    /** The first-run choice waiting for the title screen. */
+    private record PendingPrompt(ProfileData remote, List<String> existingNames, int differingCount) {
+    }
 
     public static synchronized SyncManager get() {
         if (instance == null) {
@@ -75,15 +88,24 @@ public class SyncManager {
             return;
         }
         optionsFileExisted = mc.options.getFile().exists();
+        // Sync state belongs to whoever launched last; another account starts over
+        // with the first-run flow instead of inheriting that state.
+        String uuid = playerUuid(mc).toString().replace("-", "").toLowerCase(Locale.ROOT);
+        boolean switched = ModConfig.get().claimForAccount(uuid);
+        ProfileCache.get().claimForAccount(uuid, switched);
+        if (switched) {
+            Constants.LOG.info("A different account launched this instance; starting its sync from scratch");
+        }
         started = true;
         executor.execute(() -> startupSync(mc));
     }
 
     public void onEndTick(Minecraft mc) {
-        ProfileData prompt = pendingPrompt;
+        PendingPrompt prompt = pendingPrompt;
         if (prompt != null && Screens.current(mc) instanceof TitleScreen) {
             pendingPrompt = null;
-            Screens.set(mc, new FirstRunScreen(Screens.current(mc), prompt));
+            Screens.set(mc, new FirstRunScreen(Screens.current(mc), prompt.remote(),
+                    prompt.existingNames(), prompt.differingCount()));
         }
     }
 
@@ -151,6 +173,10 @@ public class SyncManager {
     public void keepLocalAsNewProfile(String name) {
         Minecraft mc = Minecraft.getInstance();
         ModConfig config = ModConfig.get();
+        // A brand-new profile: nothing is known about it yet, so the push sends
+        // every local setting rather than a diff against some other profile.
+        config.profileOptionsCache = new LinkedHashMap<>();
+        config.profileExclusions = new ArrayList<>();
         config.activeProfile = name;
         config.firstRunDone = true;
         config.save();
@@ -501,6 +527,7 @@ public class SyncManager {
             }
             noteOnline(mc);
             refreshProfileCache(mc, null);
+            scheduleLivePull(mc);
         } catch (Exception e) {
             // Outages can outlast any fixed retry budget; keep retrying with a
             // backoff capped at five minutes until the server comes back.
@@ -515,7 +542,8 @@ public class SyncManager {
             }
             startupAttempts++;
             long delaySeconds = Math.min(300, 60L << Math.min(startupAttempts - 1, 2));
-            Constants.LOG.warn("Sync server unreachable, retrying in {}s: {}", delaySeconds, e.toString());
+            Constants.LOG.warn(isConnectivityError(e) ? "Sync server unreachable, retrying in {}s: {}"
+                    : "Sync failed, retrying in {}s: {}", delaySeconds, e.toString());
             noteOffline(mc, e);
             scheduleReconcile(mc, delaySeconds);
         }
@@ -603,8 +631,20 @@ public class SyncManager {
             List<ProfileSummary> list = knownList != null ? knownList : api.listProfiles(playerUuid(mc));
             List<ProfileCache.Entry> entries = new ArrayList<>(list.size());
             for (ProfileSummary summary : list) {
-                api.fetchProfile(playerUuid(mc), summary.name(), gameVersion())
-                        .ifPresent(data -> entries.add(ProfileCache.Entry.of(data, summary.isDefault())));
+                try {
+                    api.fetchProfile(playerUuid(mc), summary.name(), gameVersion())
+                            .ifPresent(data -> entries.add(ProfileCache.Entry.of(data, summary.isDefault())));
+                } catch (IOException e) {
+                    // One unreadable profile (an old server can't serve one named
+                    // "default" that isn't the default) shouldn't cost the others,
+                    // nor its own last good copy.
+                    if (isConnectivityError(e)) {
+                        throw e;
+                    }
+                    Constants.LOG.debug("Keeping the cached copy of profile '{}': {}", summary.name(), e.getMessage());
+                    ProfileCache.get().find(summary.name())
+                            .ifPresent(cached -> entries.add(ProfileCache.Entry.of(cached, summary.isDefault())));
+                }
             }
             ProfileCache.get().replaceAll(entries);
         } catch (Exception e) {
@@ -640,8 +680,84 @@ public class SyncManager {
         } else {
             // Local settings differ from vanilla defaults: let the player choose
             // once the title screen is up (see onEndTick).
-            pendingPrompt = remote.get();
+            List<String> names = new ArrayList<>();
+            try {
+                api.listProfiles(playerUuid(mc)).forEach(summary -> names.add(summary.name()));
+            } catch (Exception e) {
+                Constants.LOG.debug("Could not list profiles for the first-run prompt: {}", e.toString());
+                names.add(remote.get().name());
+            }
+            pendingPrompt = new PendingPrompt(remote.get(), names, countDiffering(mc, remote.get()));
         }
+    }
+
+    /** How many synced settings applying {@code remote} would change here; logs which. */
+    private int countDiffering(Minecraft mc, ProfileData remote) {
+        try {
+            Map<String, String> local = localSyncable(mc, remote.options());
+            List<String> differing = new ArrayList<>();
+            remote.options().forEach((key, value) -> {
+                if (local.containsKey(key) && !local.get(key).equals(value)) {
+                    differing.add(key);
+                }
+            });
+            Constants.LOG.info("First-run: profile '{}' differs from local settings in {}",
+                    remote.name(), differing);
+            return differing.size();
+        } catch (IOException e) {
+            Constants.LOG.debug("Could not compare local settings with the synced profile", e);
+            return 0;
+        }
+    }
+
+    /**
+     * Every few minutes, applies changes another instance made to the active
+     * profile while this one runs. Skipped while local edits are waiting to be
+     * pushed (the push reconciles those) and while a screen other than the title
+     * screen is open, since an options screen would keep showing stale values.
+     */
+    private void scheduleLivePull(Minecraft mc) {
+        if (livePullScheduled || stopping) {
+            return;
+        }
+        livePullScheduled = true;
+        try {
+            executor.scheduleWithFixedDelay(() -> {
+                try {
+                    livePull(mc);
+                } catch (Exception e) {
+                    // A throw would cancel the schedule; the next tick tries again.
+                    Constants.LOG.debug("Live sync check failed: {}", e.toString());
+                }
+            }, LIVE_PULL_MINUTES, LIVE_PULL_MINUTES, TimeUnit.MINUTES);
+        } catch (RejectedExecutionException ignored) {
+            livePullScheduled = false;
+        }
+    }
+
+    private void livePull(Minecraft mc) throws IOException, InterruptedException {
+        ModConfig config = ModConfig.get();
+        if (stopping || offline || reconcileScheduled || !config.enabled || !config.firstRunDone
+                || config.activeProfile == null || api.auth().isAuthFailed()) {
+            return;
+        }
+        var screen = Screens.current(mc);
+        if (screen != null && !(screen instanceof TitleScreen)) {
+            return;
+        }
+        if (!currentHash(mc, config).equals(config.lastSyncedHash)) {
+            return;
+        }
+        String active = config.activeProfile;
+        Optional<ProfileSummary> remote = api.listProfiles(playerUuid(mc)).stream()
+                .filter(summary -> summary.name().equals(active))
+                .findFirst();
+        // A deleted active profile is left for the next launch to re-seed.
+        if (remote.isEmpty() || remote.get().updatedAt() == config.lastSyncedAt) {
+            return;
+        }
+        Constants.LOG.info("Profile '{}' changed on another instance, pulling it", active);
+        pullAndApply(mc, config);
     }
 
     private void pullAndApply(Minecraft mc, ModConfig config) throws IOException, InterruptedException {
@@ -724,8 +840,6 @@ public class SyncManager {
      */
     private void doPush(Minecraft mc, ModConfig config, String profileName)
             throws IOException, InterruptedException {
-        Map<String, String> syncable = OptionsFileCodec.filterSyncable(
-                OptionsFileCodec.parse(mc.options.getFile().toPath()));
         // A push to a non-active profile (save-as flows) merges into content the
         // local cache doesn't track; fetch it as the merge base instead.
         LinkedHashMap<String, String> base;
@@ -736,11 +850,21 @@ public class SyncManager {
                     .map(p -> OptionsFileCodec.withoutForcedExclusions(p.options()))
                     .orElseGet(LinkedHashMap::new);
         }
+        Map<String, String> syncable = localSyncable(mc, base);
+        // Only send what differs from the profile as this instance last saw it.
+        // Re-sending unchanged keys would roll back whatever another instance
+        // changed since, because the server merges per key and the last write wins.
+        Map<String, String> changed = new LinkedHashMap<>();
+        syncable.forEach((key, value) -> {
+            if (!Objects.equals(base.get(key), value)) {
+                changed.put(key, value);
+            }
+        });
         // Only PROFILE mode stores the list with the profile; ACCOUNT/OFF handle it
         // through the account-level slot below.
         byte[] serversDat = profileHashServers(mc, config);
         long updatedAt = api.putProfile(
-                playerUuid(mc), profileName, syncable, serversDat, gameVersion());
+                playerUuid(mc), profileName, changed, serversDat, gameVersion());
         base.putAll(syncable);
         // Every caller makes profileName the active profile, so the cache tracks
         // the profile just written.
@@ -789,10 +913,36 @@ public class SyncManager {
      * game versions in the comparison even though vanilla drops them from disk.
      */
     private String currentHash(Minecraft mc, ModConfig config) throws IOException {
-        LinkedHashMap<String, String> local = OptionsFileCodec.parse(mc.options.getFile().toPath());
         LinkedHashMap<String, String> union = OptionsFileCodec.withoutForcedExclusions(config.profileOptionsCache);
-        union.putAll(OptionsFileCodec.filterSyncable(local));
+        union.putAll(localSyncable(mc, union));
         return OptionsFileCodec.syncHash(union, profileHashServers(mc, config));
+    }
+
+    /**
+     * The syncable options on disk, with packs from {@code synced} that this
+     * install doesn't have put back into the pack lists (see
+     * {@link OptionsFileCodec#keepUninstalledPacks}).
+     */
+    private static LinkedHashMap<String, String> localSyncable(Minecraft mc, Map<String, String> synced)
+            throws IOException {
+        LinkedHashMap<String, String> local = OptionsFileCodec.filterSyncable(
+                OptionsFileCodec.parse(mc.options.getFile().toPath()));
+        OptionsFileCodec.keepUninstalledPacks(local, synced, installedPacks(mc));
+        return local;
+    }
+
+    /**
+     * Ids of the packs this install has. Read off-thread without a render-thread
+     * hop, since the quit-time push runs while the render thread waits on it; the
+     * repository swaps in a new immutable map on reload, so the read is safe.
+     */
+    private static Collection<String> installedPacks(Minecraft mc) {
+        try {
+            return Set.copyOf(mc.getResourcePackRepository().getAvailableIds());
+        } catch (Exception e) {
+            // Unknown means "assume none installed", which keeps every synced pack.
+            return Set.of();
+        }
     }
 
     private void recordSyncedState(Minecraft mc, ModConfig config, long updatedAt) {

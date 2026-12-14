@@ -1,6 +1,7 @@
 package nl.whitemcwizard.universalsettings.auth;
 
 import com.google.gson.Gson;
+import com.mojang.authlib.exceptions.AuthenticationUnavailableException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import nl.whitemcwizard.universalsettings.Constants;
@@ -8,6 +9,7 @@ import nl.whitemcwizard.universalsettings.config.ModConfig;
 import nl.whitemcwizard.universalsettings.net.ClientInfo;
 import nl.whitemcwizard.universalsettings.platform.Services;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -21,8 +23,10 @@ import java.util.Map;
  * server (using the launcher-provided access token), and the sync server verifies
  * the join with Mojang's hasJoined endpoint before issuing a short-lived JWT.
  *
- * <p>Every sync endpoint requires the JWT. If the handshake fails (offline mode,
- * expired launcher token), sync is disabled for the rest of the session.
+ * <p>Every sync endpoint requires the JWT. If the handshake is rejected (offline
+ * mode, expired launcher token), sync is disabled for the rest of the session.
+ * Not reaching the sync server or Mojang is an outage instead: it surfaces as an
+ * IOException so the caller works offline and retries.
  */
 public class SessionAuthenticator {
 
@@ -37,8 +41,12 @@ public class SessionAuthenticator {
         this.http = http;
     }
 
-    /** Returns a valid JWT, handshaking if needed, or null once auth has failed. */
-    public synchronized String getToken() {
+    /**
+     * Returns a valid JWT, handshaking if needed, or null once auth has failed.
+     * Throws when the handshake couldn't complete for a reason that may pass
+     * (network error, server or Mojang outage); nothing latches then.
+     */
+    public synchronized String getToken() throws IOException {
         if (authFailed) {
             return null;
         }
@@ -49,10 +57,30 @@ public class SessionAuthenticator {
             handshake();
             return token;
         } catch (Exception e) {
+            if (isTransient(e)) {
+                Constants.LOG.warn("Session handshake could not reach the server, will retry: {}", e.toString());
+                throw e instanceof IOException io ? io : new IOException("session handshake failed", e);
+            }
             Constants.LOG.warn("Session handshake failed, sync is disabled this session: {}", e.toString());
             authFailed = true;
             return null;
         }
+    }
+
+    /**
+     * Failures that say nothing about the session itself: the network, a 5xx or
+     * rate limit from the sync server, or Mojang's session server being down.
+     */
+    private static boolean isTransient(Exception e) {
+        if (e instanceof HttpStatusException status) {
+            return status.status >= 500 || status.status == 429 || status.status == 408;
+        }
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof AuthenticationUnavailableException || t instanceof IOException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Drops the cached token so the next getToken() re-authenticates. */
@@ -107,9 +135,18 @@ public class SessionAuthenticator {
                 .build();
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() / 100 != 2) {
-            throw new IllegalStateException("POST " + path + " returned " + response.statusCode());
+            throw new HttpStatusException("POST " + path, response.statusCode());
         }
         return response.body();
+    }
+
+    private static class HttpStatusException extends Exception {
+        final int status;
+
+        HttpStatusException(String what, int status) {
+            super(what + " returned " + status);
+            this.status = status;
+        }
     }
 
     private static class ChallengeResponse {
