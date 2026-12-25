@@ -16,11 +16,19 @@ jobs:
     name: Discover versions
     runs-on: ubuntu-latest
     outputs:
-      versions: ${{ steps.list.outputs.versions }}
+      matrix: ${{ steps.list.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
       - id: list
-        run: echo "versions=$(ls versions | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+        # one job per loader named in each version's 'loaders' line, plus common
+        run: |
+          matrix=$(for props in versions/*/gradle.properties; do
+            mc=$(basename "$(dirname "$props")")
+            for loader in common $(grep -E '^loaders=' "$props" | cut -d= -f2 | tr ',' ' '); do
+              jq -nc --arg mc "$mc" --arg loader "$loader" '{mc: $mc, loader: $loader}'
+            done
+          done | jq -sc .)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build ${{ matrix.loader }} ${{ matrix.mc }}
@@ -29,11 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mc: ${{ fromJson(needs.versions.outputs.versions) }}
-        loader: [common, fabric, neoforge]
-        include:
-          - loader: forge
-            mc: '1.20.1'
+        include: ${{ fromJson(needs.versions.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
 

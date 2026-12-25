@@ -10,7 +10,7 @@ A fresh instance pulls your settings the moment it launches. Change something on
 
 - **Everything in `options.txt`** syncs: controls, video, audio, chat, accessibility, resource pack order, and more.
 - **Your multiplayer server list**, shared across your whole account, per profile, or not at all.
-- **Works across game versions.** Settings that got renamed between Minecraft versions are translated for you, so a 1.20.1 instance and a 26.4 instance can share one setup.
+- **Works across game versions.** Settings that got renamed between Minecraft versions are translated for you, so a 1.17.1 instance and a 26.4 instance can share one setup.
 - **Profiles.** Keep a few named setups (say `default` and `laptop`) and pick which one each install uses.
 - **Ignore what shouldn't sync.** Fullscreen, resolution, sound device and graphics API stay local by default. You can ignore any other setting on this install only, for one profile, or everywhere.
 - **No accounts, no passwords.** The mod proves who you are with the same Mojang handshake you use to join multiplayer servers, so only you can read or change your settings.
@@ -19,13 +19,21 @@ A fresh instance pulls your settings the moment it launches. Change something on
 
 | Minecraft | Fabric | NeoForge | Forge |
 |---|:-:|:-:|:-:|
+| 1.17 - 1.17.1 | ✓ |  | ✓ (1.17.1) |
+| 1.18 - 1.18.2 | ✓ |  | ✓ |
+| 1.19 - 1.19.4 | ✓ |  | ✓ |
+| 1.20 | ✓ |  |  |
 | 1.20.1 | ✓ | ✓ | ✓ |
-| 1.21.1 | ✓ | ✓ | |
-| 1.21.11 | ✓ | ✓ | |
-| 26.1.2 | ✓ | ✓ | |
-| 26.2 | ✓ | ✓ | |
-| 26.3 | ✓ | ✓ | |
-| 26.4 | ✓ | ✓ | |
+| 1.20.2 | ✓ | ✓ |  |
+| 1.20.3 | ✓ |  |  |
+| 1.20.4 - 1.20.6 | ✓ | ✓ |  |
+| 1.21 - 1.21.11 | ✓ | ✓ |  |
+| 26.1 - 26.1.2 | ✓ | ✓ |  |
+| 26.2 | ✓ | ✓ |  |
+| 26.3 | ✓ | ✓ |  |
+| 26.4 - 26.4.1 | ✓ | ✓ |  |
+
+One jar often covers a few neighboring versions, so go by the versions listed on the download, not the one in the file name.
 
 Fabric needs [Fabric API](https://modrinth.com/mod/fabric-api). The mod is client-side only, so servers don't need it.
 

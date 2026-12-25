@@ -1,6 +1,6 @@
 package nl.whitemcwizard.universalsettings.platform;
 
-//? if >=1.21 {
+//? if >=1.20.2 {
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.FMLPaths;

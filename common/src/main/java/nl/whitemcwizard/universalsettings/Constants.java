@@ -1,13 +1,23 @@
 package nl.whitemcwizard.universalsettings;
 
+//? if >=1.19 {
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+//?} else {
+/*import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+*///?}
 
 public class Constants {
 
 	public static final String MOD_ID = "universalsettings";
 	public static final String MOD_NAME = "UniversalSettings";
+	// Forge 1.17.1 and 1.18 have slf4j's API but nothing behind it, so every line would vanish.
+	//? if >=1.19 {
 	public static final Logger LOG = LoggerFactory.getLogger(MOD_NAME);
+	//?} else {
+	/*public static final Logger LOG = LogManager.getLogger(MOD_NAME);
+	*///?}
 
 	/**
 	 * Sync protocol this client speaks. Bumped when the client starts requiring a

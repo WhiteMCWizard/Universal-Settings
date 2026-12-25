@@ -22,11 +22,13 @@ dependencies {
         mappings loom.officialMojangMappings()
         modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
         modImplementation "net.fabricmc.fabric-api:fabric-api:${versionProp('fabric_version')}"
-        modCompileOnly "com.terraformersmc:modmenu:${versionProp('modmenu_version')}"
+        // Its own dependencies live on mavens we'd rather not add for one interface.
+        modCompileOnly("com.terraformersmc:modmenu:${versionProp('modmenu_version')}") { transitive = false }
     } else {
         implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
         implementation "net.fabricmc.fabric-api:fabric-api:${versionProp('fabric_version')}"
-        compileOnly "com.terraformersmc:modmenu:${versionProp('modmenu_version')}"
+        // Same here, and a newer Fabric API sneaking in this way breaks the dev client.
+        compileOnly("com.terraformersmc:modmenu:${versionProp('modmenu_version')}") { transitive = false }
     }
 }
 

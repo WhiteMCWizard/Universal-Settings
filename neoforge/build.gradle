@@ -10,12 +10,31 @@ def commonDir = rootProject.project(':common').projectDir
 // NeoForge 1.20.1 is a Forge fork on the MCP/SRG toolchain; ModDev's legacy
 // plugin handles the different artifacts and reobfuscates the jar to SRG.
 def modDev
+// NeoForge never published the bundle ModDev wants for 1.20.2. Production already runs
+// on Mojang's names there, so compiling against vanilla plus NeoForge's plain jars gives
+// the same mod jar. The price: no runClient, test that one in a real launcher.
+def withoutUserdev = !legacyForgeVersion() && stonecutter.eval(stonecutter.current.version, '<1.20.3')
 if (legacyForgeVersion()) {
     apply plugin: 'net.neoforged.moddev.legacyforge'
     modDev = extensions.getByName('legacyForge')
     // setVersion would resolve net.minecraftforge:forge; the 1.20.1 fork lives at
     // net.neoforged:forge and needs the dedicated settings property.
     modDev.enable { s -> s.neoForgeVersion = versionProp('neoforge_version') }
+} else if (withoutUserdev) {
+    apply plugin: 'net.neoforged.moddev'
+    modDev = extensions.getByName('neoForge')
+    modDev.neoFormVersion = versionProp('neo_form_version')
+    dependencies {
+        // Just the pieces the entrypoint touches, or their libraries fight vanilla's versions.
+        compileOnly("net.neoforged:neoforge:${versionProp('neoforge_version')}:universal") { transitive = false }
+        ['core', 'loader', 'language-java'].each {
+            compileOnly("net.neoforged.fancymodloader:${it}:${versionProp('neoforge_fml_version')}") { transitive = false }
+        }
+        compileOnly("net.neoforged:bus:${versionProp('neoforge_bus_version')}") { transitive = false }
+        compileOnly("net.neoforged:neoforgespi:${versionProp('neoforge_spi_version')}") { transitive = false }
+        compileOnly 'org.apache.maven:maven-artifact:3.8.5'
+        compileOnly 'org.spongepowered:mixin:0.8.5'
+    }
 } else {
     apply plugin: 'net.neoforged.moddev'
     modDev = extensions.getByName('neoForge')
@@ -27,7 +46,7 @@ modDev.with {
     if (at.exists()) {
         accessTransformers.from(at.absolutePath)
     }
-    runs {
+    if (!withoutUserdev) runs {
         configureEach {
             systemProperty('neoforge.enabledGameTestNamespaces', mod_id)
             ideName = "NeoForge ${it.name.capitalize()} (${project.path})"
@@ -80,11 +99,18 @@ if (legacyForgeVersion()) {
 
 processResources {
     // Ship only the metadata file the loader will parse: mods.toml on the Forge
-    // 1.20.1 lineage, neoforge.mods.toml on modern NeoForge.
+    // 1.20.1 lineage, neoforge.mods.toml on modern NeoForge. In between, 1.20.2 has
+    // its own flavor of mods.toml, and 1.20.4 wants the modern one under the old name.
     if (legacyForgeVersion()) {
-        exclude 'META-INF/neoforge.mods.toml'
+        exclude 'META-INF/neoforge.mods.toml', 'META-INF/mods-1.20.2.toml'
+    } else if (stonecutter.eval(stonecutter.current.version, '<1.20.3')) {
+        exclude 'META-INF/neoforge.mods.toml', 'META-INF/mods.toml'
+        rename 'mods-1.20.2.toml', 'mods.toml'
+    } else if (stonecutter.eval(stonecutter.current.version, '<1.20.5')) {
+        exclude 'META-INF/mods.toml', 'META-INF/mods-1.20.2.toml'
+        rename 'neoforge.mods.toml', 'mods.toml'
     } else {
-        exclude 'META-INF/mods.toml'
+        exclude 'META-INF/mods.toml', 'META-INF/mods-1.20.2.toml'
     }
 }
 

@@ -3,22 +3,30 @@ package nl.whitemcwizard.universalsettings.ui;
 import net.minecraft.client.Minecraft;
 //? if >=26.1 {
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-//?} else {
+//?} else if >=1.20 {
 /*import net.minecraft.client.gui.GuiGraphics;
+*///?} else {
+/*import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiComponent;
 *///?}
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.StringWidget;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
-//? if >=1.20.3 {
+//? if >=1.19.4 {
+import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
-import net.minecraft.client.gui.layouts.LinearLayout;
 //?} else {
+/*import nl.whitemcwizard.universalsettings.ui.compat.HeaderAndFooterLayout;
+import nl.whitemcwizard.universalsettings.ui.compat.StringWidget;
+*///?}
+//? if >=1.20.2 {
+import net.minecraft.client.gui.layouts.LinearLayout;
+//?} else if >=1.19.4 {
 /*import net.minecraft.client.gui.layouts.GridLayout;
-import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
+*///?} else {
+/*import nl.whitemcwizard.universalsettings.ui.compat.GridLayout;
 *///?}
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.Screen;
@@ -43,7 +51,7 @@ import java.util.TreeSet;
  * this instance (local config), the active profile, or account-wide (both stored
  * on the server). Changes are saved when the screen closes.
  */
-public class IgnoredSettingsScreen extends Screen {
+public class IgnoredSettingsScreen extends BaseScreen {
 
     private enum Scope {
         SYNCED("universalsettings.ignored.scope.synced", 54),
@@ -56,8 +64,8 @@ public class IgnoredSettingsScreen extends Screen {
         final int width;
 
         Scope(String key, int width) {
-            this.label = Component.translatable(key);
-            this.tooltip = Component.translatable(key + ".tooltip");
+            this.label = Texts.translatable(key);
+            this.tooltip = Texts.translatable(key + ".tooltip");
             this.width = width;
         }
     }
@@ -67,17 +75,17 @@ public class IgnoredSettingsScreen extends Screen {
             ModConfig.SERVERS_ACCOUNT, ModConfig.SERVERS_PROFILE, ModConfig.SERVERS_OFF);
 
     private static Component serversModeValueLabel(String mode) {
-        return Component.translatable(
+        return Texts.translatable(
                 "universalsettings.ignored.serversMode." + mode.toLowerCase(Locale.ROOT));
     }
 
     /** "Server list: <mode>" via the vanilla "%s: %s" key, stable across versions. */
     private static Component serversModeMessage(Component label, String mode) {
-        return Component.translatable("options.generic_value", label, serversModeValueLabel(mode));
+        return Texts.translatable("options.generic_value", label, serversModeValueLabel(mode));
     }
 
     private final Screen parent;
-    private final HeaderAndFooterLayout layout = new HeaderAndFooterLayout(this, 45, 61);
+    private HeaderAndFooterLayout layout;
 
     // Working copies; persisted via SyncManager when the screen closes.
     private final Set<String> instanceSet;
@@ -92,7 +100,7 @@ public class IgnoredSettingsScreen extends Screen {
     private EditBox search;
 
     public IgnoredSettingsScreen(Screen parent) {
-        super(Component.translatable("universalsettings.ignored.title"));
+        super(Texts.translatable("universalsettings.ignored.title"));
         this.parent = parent;
         ModConfig config = ModConfig.get();
         this.instanceSet = new LinkedHashSet<>(config.excludedKeys);
@@ -120,24 +128,26 @@ public class IgnoredSettingsScreen extends Screen {
 
     @Override
     protected void init() {
-        //? if >=1.20.3 {
+        // Built here, not in the field: before 1.19.4 a resize runs init again.
+        layout = new HeaderAndFooterLayout(this, 45, 61);
+        //? if >=1.20.2 {
         LinearLayout header = layout.addToHeader(LinearLayout.vertical().spacing(4));
         //?} else {
         /*GridLayout headerGrid = layout.addToHeader(new GridLayout().rowSpacing(4));
         headerGrid.defaultCellSetting().alignHorizontallyCenter();
         GridLayout.RowHelper header = headerGrid.createRowHelper(1);
         *///?}
-        //? if >=1.20.3 {
+        //? if >=1.20.2 {
         header.defaultCellSetting().alignHorizontallyCenter();
         //?}
         header.addChild(new StringWidget(this.title, this.font));
         String previousQuery = search != null ? search.getValue() : "";
-        //? if >=1.20.3 {
+        //? if >=1.20.2 {
         search = header.addChild(new EditBox(this.font, 220, 15,
-                Component.translatable("universalsettings.ignored.search")));
+                Texts.translatable("universalsettings.ignored.search")));
         //?} else {
         /*search = header.addChild(new EditBox(this.font, 0, 0, 220, 15,
-                Component.translatable("universalsettings.ignored.search")));
+                Texts.translatable("universalsettings.ignored.search")));
         *///?}
         search.setValue(previousQuery);
         search.setResponder(query -> {
@@ -153,7 +163,7 @@ public class IgnoredSettingsScreen extends Screen {
         *///?}
         list.filter(previousQuery);
 
-        //? if >=1.20.3 {
+        //? if >=1.20.2 {
         LinearLayout footer = layout.addToFooter(LinearLayout.vertical().spacing(4));
         footer.defaultCellSetting().alignHorizontallyCenter();
         //?} else {
@@ -165,7 +175,7 @@ public class IgnoredSettingsScreen extends Screen {
         // The CycleButton builder overloads keep shifting between versions: 26.1 takes
         // the initial value in builder(), older versions set it with withInitialValue(),
         // and the 1.21.9-1.21.11 window is unstable enough that it gets a plain Button.
-        Component serversModeLabel = Component.translatable("universalsettings.ignored.serversMode");
+        Component serversModeLabel = Texts.translatable("universalsettings.ignored.serversMode");
         String initialMode = SERVERS_MODES.contains(config.serversMode)
                 ? config.serversMode : ModConfig.SERVERS_ACCOUNT;
         //? if >=26.1 {
@@ -175,14 +185,14 @@ public class IgnoredSettingsScreen extends Screen {
                         (button, value) -> SyncManager.get().setServersMode(value)));
         //?} else if >=1.21.9 {
         /*int[] modeIdx = { Math.max(0, SERVERS_MODES.indexOf(initialMode)) };
-        footer.addChild(Button.builder(serversModeMessage(serversModeLabel, SERVERS_MODES.get(modeIdx[0])),
+        footer.addChild(Buttons.builder(serversModeMessage(serversModeLabel, SERVERS_MODES.get(modeIdx[0])),
                 button -> {
                     modeIdx[0] = (modeIdx[0] + 1) % SERVERS_MODES.size();
                     String value = SERVERS_MODES.get(modeIdx[0]);
                     SyncManager.get().setServersMode(value);
                     button.setMessage(serversModeMessage(serversModeLabel, value));
                 }).width(200).build());
-        *///?} else if >=1.20.3 {
+        *///?} else if >=1.20.5 {
         /*footer.addChild(CycleButton.<String>builder(IgnoredSettingsScreen::serversModeValueLabel)
                 .withValues(SERVERS_MODES)
                 .withInitialValue(initialMode)
@@ -195,19 +205,23 @@ public class IgnoredSettingsScreen extends Screen {
                 .create(0, 0, 200, 20, serversModeLabel,
                         (button, value) -> SyncManager.get().setServersMode(value)));
         *///?}
-        footer.addChild(Button.builder(CommonComponents.GUI_DONE, button -> onClose()).width(200).build());
+        footer.addChild(Buttons.builder(CommonComponents.GUI_DONE, button -> onClose()).width(200).build());
 
         layout.visitWidgets(this::addRenderableWidget);
         repositionElements();
         this.setInitialFocus(search);
     }
 
+    //? if >=1.19.4
     @Override
     protected void repositionElements() {
         layout.arrangeElements();
-        //? if >=1.20.3 {
+        //? if >=1.20.5 {
         list.updateSize(this.width, layout);
-        //?} else {
+        //?} else if >=1.20.3 {
+        /*list.setSize(this.width, this.height - layout.getHeaderHeight() - layout.getFooterHeight());
+        list.setY(layout.getHeaderHeight());
+        *///?} else {
         /*list.updateSize(this.width, this.height,
                 layout.getHeaderHeight(), this.height - layout.getFooterHeight());
         *///?}
@@ -278,6 +292,15 @@ public class IgnoredSettingsScreen extends Screen {
             return 340;
         }
 
+        // Older lists pin the scrollbar near the middle no matter how wide the rows are,
+        // which squeezes the labels.
+        //? if <1.20.5 {
+        /*@Override
+        protected int getScrollbarPosition() {
+            return Math.min(getRowLeft() + getRowWidth() + 10, this.width - 6);
+        }
+        *///?}
+
         void filter(String query) {
             String needle = query.trim().toLowerCase(Locale.ROOT);
             List<Entry> entries = allKeys.stream()
@@ -287,9 +310,9 @@ public class IgnoredSettingsScreen extends Screen {
                     .toList();
             replaceEntries(entries);
             // Re-clamp the scroll position after the content change.
-            //? if >=1.21.2 {
+            //? if >=1.21.4 {
             refreshScrollAmount();
-            //?} else if >=1.20.3 {
+            //?} else if >=1.21 {
             /*clampScrollAmount();
             *///?} else {
             /*setScrollAmount(getScrollAmount());
@@ -309,9 +332,8 @@ public class IgnoredSettingsScreen extends Screen {
                         ? List.of(Scope.SYNCED, Scope.INSTANCE, Scope.PROFILE, Scope.EVERYWHERE)
                         : List.of(Scope.SYNCED, Scope.INSTANCE, Scope.EVERYWHERE);
                 for (Scope scope : scopes) {
-                    Button button = Button.builder(scope.label, b -> select(scope))
-                            .width(scope.width).build();
-                    button.setTooltip(Tooltip.create(scope.tooltip));
+                    Button button = Buttons.builder(scope.label, b -> select(scope))
+                            .width(scope.width).tooltip(scope.tooltip).build();
                     scopeButtons.put(scope, button);
                 }
                 updatePressed();
@@ -326,9 +348,9 @@ public class IgnoredSettingsScreen extends Screen {
             private Component fitted(int maxWidth) {
                 var font = IgnoredSettingsScreen.this.font;
                 if (font.width(label) <= maxWidth) {
-                    return Component.literal(label);
+                    return Texts.literal(label);
                 }
-                return Component.literal(font.plainSubstrByWidth(label, maxWidth - font.width("…")) + "…");
+                return Texts.literal(font.plainSubstrByWidth(label, maxWidth - font.width("…")) + "…");
             }
 
             /** The current scope's button is disabled, which reads as "pressed". */
@@ -347,7 +369,7 @@ public class IgnoredSettingsScreen extends Screen {
                 for (int i = ordered.size() - 1; i >= 0; i--) {
                     Button button = ordered.get(i);
                     x -= button.getWidth();
-                    button.setPosition(x, this.getContentY());
+                    Buttons.place(button, x, this.getContentY());
                     button.extractRenderState(graphics);
                     x -= 2;
                 }
@@ -363,7 +385,7 @@ public class IgnoredSettingsScreen extends Screen {
                 for (int i = ordered.size() - 1; i >= 0; i--) {
                     Button button = ordered.get(i);
                     x -= button.getWidth();
-                    button.setPosition(x, this.getContentY());
+                    Buttons.place(button, x, this.getContentY());
                     button.extractRenderState(graphics, mouseX, mouseY, a);
                     x -= 2;
                 }
@@ -379,14 +401,30 @@ public class IgnoredSettingsScreen extends Screen {
                 for (int i = ordered.size() - 1; i >= 0; i--) {
                     Button button = ordered.get(i);
                     x -= button.getWidth();
-                    button.setPosition(x, this.getContentY());
+                    Buttons.place(button, x, this.getContentY());
                     button.render(graphics, mouseX, mouseY, a);
                     x -= 2;
                 }
                 graphics.drawString(IgnoredSettingsScreen.this.font, fitted(x - this.getContentX()),
                         this.getContentX(), this.getContentYMiddle() - 9 / 2, -1);
             }
-            *///?} else {
+            *///?} else if >=1.21.4 {
+            /*@Override
+            public void render(GuiGraphics graphics, int index, int top, int left, int rowWidth,
+                               int rowHeight, int mouseX, int mouseY, boolean hovered, float a) {
+                int x = SettingsList.this.scrollBarX() - 10;
+                List<Button> ordered = new ArrayList<>(scopeButtons.values());
+                for (int i = ordered.size() - 1; i >= 0; i--) {
+                    Button button = ordered.get(i);
+                    x -= button.getWidth();
+                    Buttons.place(button, x, top);
+                    button.render(graphics, mouseX, mouseY, a);
+                    x -= 2;
+                }
+                graphics.drawString(IgnoredSettingsScreen.this.font, fitted(x - left),
+                        left, top + rowHeight / 2 - 9 / 2, -1);
+            }
+            *///?} else if >=1.20 {
             /*@Override
             public void render(GuiGraphics graphics, int index, int top, int left, int rowWidth,
                                int rowHeight, int mouseX, int mouseY, boolean hovered, float a) {
@@ -395,11 +433,27 @@ public class IgnoredSettingsScreen extends Screen {
                 for (int i = ordered.size() - 1; i >= 0; i--) {
                     Button button = ordered.get(i);
                     x -= button.getWidth();
-                    button.setPosition(x, top);
+                    Buttons.place(button, x, top);
                     button.render(graphics, mouseX, mouseY, a);
                     x -= 2;
                 }
                 graphics.drawString(IgnoredSettingsScreen.this.font, fitted(x - left),
+                        left, top + rowHeight / 2 - 9 / 2, -1);
+            }
+            *///?} else {
+            /*@Override
+            public void render(PoseStack pose, int index, int top, int left, int rowWidth,
+                               int rowHeight, int mouseX, int mouseY, boolean hovered, float a) {
+                int x = SettingsList.this.getScrollbarPosition() - 10;
+                List<Button> ordered = new ArrayList<>(scopeButtons.values());
+                for (int i = ordered.size() - 1; i >= 0; i--) {
+                    Button button = ordered.get(i);
+                    x -= button.getWidth();
+                    Buttons.place(button, x, top);
+                    button.render(pose, mouseX, mouseY, a);
+                    x -= 2;
+                }
+                GuiComponent.drawString(pose, IgnoredSettingsScreen.this.font, fitted(x - left),
                         left, top + rowHeight / 2 - 9 / 2, -1);
             }
             *///?}

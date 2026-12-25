@@ -1041,7 +1041,7 @@ public class SyncManager {
     }
 
     private static UUID playerUuid(Minecraft mc) {
-        return mc.getUser().getProfileId();
+        return ClientInfo.playerId(mc.getUser());
     }
 
     private static String gameVersion() {

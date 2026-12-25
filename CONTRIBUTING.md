@@ -38,11 +38,15 @@ The sources in `{loader}/src/` are always for the *active* version (set in `ston
 
 To add a Minecraft version:
 
-1. Add it to `versions` in `settings.gradle`.
-2. Create `versions/{mc}/gradle.properties` with that version's properties.
+1. Create `versions/{mc}/gradle.properties` with that version's properties. The `loaders` line decides which loaders get a jar; Gradle and CI both read it.
+2. If it's a Forge version, copy `forge/versions/1.20.1/` for it too (that's the mixin refmap).
 3. Port whatever broke, using Stonecutter comments.
 
-Forge only builds for 1.20.1. ModDevGradle's legacy Forge support stops there, and NeoForge covers everything newer.
+Most entries cover a few neighboring releases. The version ranges in the properties file say which, and the gates have to hold for all of them, so start the oldest one at least once.
+
+Forge builds for 1.17.1 up to 1.20.1. ModDevGradle's legacy Forge support stops there, and NeoForge covers everything newer.
+
+Screens go through a few small helpers, because the older versions lack half of what they need: `Texts` for components, `Buttons` for buttons and tooltips, `BaseScreen` for the background, and `ui/compat/` with stand-ins for the vanilla layout classes from before 1.19.4.
 
 ## Running the server
 

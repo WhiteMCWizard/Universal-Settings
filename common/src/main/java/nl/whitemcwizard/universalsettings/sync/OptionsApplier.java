@@ -45,12 +45,12 @@ public final class OptionsApplier {
                 merged.put(entry.getKey(), entry.getValue());
             }
         }
-        // Before 26.1 the sound device validator compares the value with "" by
+        // From 1.19 until 26.1 the sound device validator compares the value with "" by
         // reference, so reloading the file mid-game rejects the parsed default
         // ("Illegal option value  for options.audioDevice"). A missing line keeps
         // the current value, so it's only left out when that's the default too;
         // the next vanilla save writes it back.
-        //? if <26.1 {
+        //? if >=1.19 <26.1 {
         /*if ("\"\"".equals(merged.get("soundDevice")) && mc.options.soundDevice().get().isEmpty()) {
             merged.remove("soundDevice");
         }

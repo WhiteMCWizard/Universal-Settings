@@ -3,13 +3,19 @@ package nl.whitemcwizard.universalsettings.ui;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+//? if >=1.19.4 {
 import net.minecraft.client.gui.components.StringWidget;
-//? if >=1.20.3 {
 import net.minecraft.client.gui.layouts.FrameLayout;
-import net.minecraft.client.gui.layouts.LinearLayout;
 //?} else {
-/*import net.minecraft.client.gui.layouts.FrameLayout;
-import net.minecraft.client.gui.layouts.GridLayout;
+/*import nl.whitemcwizard.universalsettings.ui.compat.FrameLayout;
+import nl.whitemcwizard.universalsettings.ui.compat.StringWidget;
+*///?}
+//? if >=1.20.2 {
+import net.minecraft.client.gui.layouts.LinearLayout;
+//?} else if >=1.19.4 {
+/*import net.minecraft.client.gui.layouts.GridLayout;
+*///?} else {
+/*import nl.whitemcwizard.universalsettings.ui.compat.GridLayout;
 *///?}
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
@@ -21,7 +27,7 @@ import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 /** Prompt for a profile name, used by the new/rename/duplicate actions. */
-public class NameProfileScreen extends Screen {
+public class NameProfileScreen extends BaseScreen {
 
     static final Pattern VALID_NAME = Pattern.compile("[A-Za-z0-9 _-]{1,32}");
 
@@ -54,7 +60,7 @@ public class NameProfileScreen extends Screen {
     @Override
     protected void init() {
         super.init();
-        //? if >=1.20.3 {
+        //? if >=1.20.2 {
         LinearLayout layout = LinearLayout.vertical().spacing(8);
         //?} else {
         /*GridLayout grid = new GridLayout().rowSpacing(8);
@@ -63,30 +69,34 @@ public class NameProfileScreen extends Screen {
         layout.defaultCellSetting().alignHorizontallyCenter();
         layout.addChild(new StringWidget(this.title, this.font));
         String previous = nameBox != null ? nameBox.getValue() : initialValue;
-        //? if >=1.20.3 {
+        //? if >=1.20.2 {
         nameBox = layout.addChild(new EditBox(this.font, 200, 20,
-                Component.translatable("universalsettings.profiles.nameHint")));
+                Texts.translatable("universalsettings.profiles.nameHint")));
         //?} else {
         /*nameBox = layout.addChild(new EditBox(this.font, 0, 0, 200, 20,
-                Component.translatable("universalsettings.profiles.nameHint")));
+                Texts.translatable("universalsettings.profiles.nameHint")));
         *///?}
         nameBox.setMaxLength(32);
-        errorWidget = layout.addChild(new StringWidget(280, 9, Component.empty(), this.font));
-        //? if >=1.20.3 {
+        errorWidget = layout.addChild(new StringWidget(324, 9, Texts.empty(), this.font));
+        //? if >=1.20.2 {
         LinearLayout buttons = layout.addChild(LinearLayout.horizontal().spacing(8));
         //?} else {
         /*GridLayout.RowHelper buttons = layout.addChild(new GridLayout().columnSpacing(8)).createRowHelper(2);
         *///?}
-        doneButton = buttons.addChild(Button.builder(CommonComponents.GUI_DONE, button -> confirm()).width(96).build());
-        buttons.addChild(Button.builder(CommonComponents.GUI_CANCEL, button -> onClose()).width(96).build());
-        //? if >=1.20.3 {
+        doneButton = buttons.addChild(Buttons.builder(CommonComponents.GUI_DONE, button -> confirm()).width(96).build());
+        buttons.addChild(Buttons.builder(CommonComponents.GUI_CANCEL, button -> onClose()).width(96).build());
+        //? if >=1.20.2 {
         layout.visitWidgets(this::addRenderableWidget);
         layout.arrangeElements();
         FrameLayout.centerInRectangle(layout, this.getRectangle());
-        //?} else {
+        //?} else if >=1.19.4 {
         /*grid.visitWidgets(this::addRenderableWidget);
         grid.arrangeElements();
         FrameLayout.centerInRectangle(grid, this.getRectangle());
+        *///?} else {
+        /*grid.visitWidgets(this::addRenderableWidget);
+        grid.arrangeElements();
+        FrameLayout.centerInScreen(grid, this);
         *///?}
         nameBox.setResponder(this::validate);
         nameBox.setValue(previous);
@@ -99,11 +109,11 @@ public class NameProfileScreen extends Screen {
         boolean valid = VALID_NAME.matcher(name).matches();
         boolean taken = valid && isTaken(name);
         doneButton.active = valid && !taken;
-        Component error = Component.empty();
+        Component error = Texts.empty();
         if (taken) {
-            error = Component.translatable("universalsettings.profiles.nameTaken").withStyle(ChatFormatting.RED);
+            error = Texts.translatable("universalsettings.profiles.nameTaken").withStyle(ChatFormatting.RED);
         } else if (!valid && !name.isEmpty()) {
-            error = Component.translatable("universalsettings.profiles.invalidName").withStyle(ChatFormatting.RED);
+            error = Texts.translatable("universalsettings.profiles.invalidName").withStyle(ChatFormatting.RED);
         }
         errorWidget.setMessage(error);
     }

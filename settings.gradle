@@ -25,22 +25,37 @@ plugins {
     id 'dev.kikugie.stonecutter' version '0.9.5'
 }
 
+// Every directory in versions/ with a gradle.properties is a supported Minecraft
+// version, and its 'loaders' line says which loaders get a jar for it. CI reads the
+// same line, so this is the only place to touch when a version comes or goes.
+def nodes = new File(rootDir, 'versions').listFiles().findAll { new File(it, 'gradle.properties').exists() }
+        .collectEntries { dir ->
+            def props = new Properties()
+            new File(dir, 'gradle.properties').withInputStream { props.load(it) }
+            [(dir.name): props.getProperty('loaders').split(',').toList()]
+        }
+        .sort { a, b ->
+            def x = a.key.tokenize('.')*.toInteger()
+            def y = b.key.tokenize('.')*.toInteger()
+            (0..<Math.max(x.size(), y.size())).findResult(0) { i -> ((x[i] ?: 0) <=> (y[i] ?: 0)) ?: null }
+        }
+def versionsFor = { String loader ->
+    nodes.findAll { it.value.contains(loader) }.keySet().toList()
+}
+
 stonecutter {
     kotlinController = false
     centralScript = 'build.gradle'
 
     create(getRootProject()) {
-        // One entry per supported Minecraft version; per-version properties live in
-        // versions/{version}/gradle.properties. The branches inherit this list.
-        versions '1.20.1', '1.21.1', '1.21.11', '26.1.2', '26.2', '26.3', '26.4'
+        versions(*nodes.keySet().toList())
         branch 'common'
-        branch 'fabric'
-        branch 'neoforge'
-        // Forge ships real MinecraftForge only through 1.20.1 in our toolchain
-        // (ModDevGradle's legacyforge plugin tops out there); newer versions are
-        // NeoForge-only. So this branch builds the single version it can support.
-        branch('forge') {
-            versions '1.20.1'
+        // Fabric gets everything, NeoForge starts at its 1.20.1 fork, and real Forge
+        // stops at 1.20.1 because ModDevGradle's legacyforge plugin does too.
+        ['fabric', 'neoforge', 'forge'].each { loader ->
+            branch(loader) {
+                versions(*versionsFor(loader))
+            }
         }
         vcsVersion = '26.4'
     }

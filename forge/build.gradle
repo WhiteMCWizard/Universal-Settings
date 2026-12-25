@@ -5,11 +5,11 @@ plugins {
 def branchDir = project.parent.projectDir
 def commonDir = rootProject.project(':common').projectDir
 
-// Real MinecraftForge 1.20.1 on ModDev's legacy (MCP/SRG) toolchain. The plain
+// Real MinecraftForge (1.17.1 to 1.20.1) on ModDev's legacy (MCP/SRG) toolchain. The plain
 // `version` setter resolves net.minecraftforge:forge — unlike the neoforge branch,
 // which uses enable { neoForgeVersion = ... } to pull NeoForge's net.neoforged:forge
-// fork. This branch only ever targets 1.20.1: MDG's legacyforge plugin supports real
-// Forge no further, and 1.21+ is NeoForge-only.
+// fork. MDG's legacyforge plugin supports real Forge no further than 1.20.1, and
+// everything newer is NeoForge-only.
 apply plugin: 'net.neoforged.moddev.legacyforge'
 def modDev = extensions.getByName('legacyForge')
 modDev.version = versionProp('forge_version')
@@ -65,8 +65,16 @@ mixin {
     add sourceSets.main, "${mod_id}.refmap.json"
     config "${mod_id}.mixins.json"
 }
+def mixinConfigs = ["${mod_id}.mixins.json"]
+// Forge only learned to announce a shutdown in 1.19, before that we mix in our own.
+if (stonecutter.eval(stonecutter.current.version, '<1.19')) {
+    mixinConfigs << "${mod_id}.forge.mixins.json"
+    mixin.config "${mod_id}.forge.mixins.json"
+} else {
+    processResources { exclude "${mod_id}.forge.mixins.json" }
+}
 tasks.named('jar', Jar) {
-    manifest.attributes(['MixinConfigs': "${mod_id}.mixins.json"])
+    manifest.attributes(['MixinConfigs': mixinConfigs.join(',')])
 }
 
 def loaderAttribute = Attribute.of('io.github.mcgradleconventions.loader', String)

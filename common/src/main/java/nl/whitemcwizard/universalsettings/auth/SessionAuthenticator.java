@@ -94,7 +94,7 @@ public class SessionAuthenticator {
 
     private void handshake() throws Exception {
         User user = Minecraft.getInstance().getUser();
-        String uuid = user.getProfileId().toString().replace("-", "").toLowerCase();
+        String uuid = ClientInfo.playerId(user).toString().replace("-", "").toLowerCase();
 
         String challengeBody = post("/auth/challenge",
                 gson.toJson(Map.of("uuid", uuid, "username", user.getName())));

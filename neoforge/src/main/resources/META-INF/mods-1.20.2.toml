@@ -1,0 +1,30 @@
+# Metadata for NeoForge 1.20.2: already its own loader, but it still reads mods.toml
+# and says 'mandatory' instead of 'type'. Renamed to mods.toml by the build.
+modLoader = "javafml"
+loaderVersion = "${neoforge_loader_version_range}"
+license = "${license}"
+issueTrackerURL = "https://github.com/WhiteMCWizard/Universal-Settings/issues"
+[[mods]]
+modId = "${mod_id}"
+version = "${version}"
+displayName = "${mod_name}"
+displayURL = "https://github.com/WhiteMCWizard/Universal-Settings"
+logoFile = "${mod_id}.png"
+credits = "${credits}"
+authors = "${mod_author}"
+description = '''${description}'''
+displayTest = "IGNORE_ALL_VERSION"
+[[mixins]]
+config = "${mod_id}.mixins.json"
+[[dependencies.${mod_id}]]
+modId = "neoforge"
+mandatory = true
+versionRange = "${neoforge_version_range}"
+ordering = "NONE"
+side = "CLIENT"
+[[dependencies.${mod_id}]]
+modId = "minecraft"
+mandatory = true
+versionRange = "${minecraft_version_range_neoforge}"
+ordering = "NONE"
+side = "CLIENT"

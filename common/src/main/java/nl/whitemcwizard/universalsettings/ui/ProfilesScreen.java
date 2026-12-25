@@ -4,18 +4,27 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 //? if >=26.1 {
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-//?} else {
+//?} else if >=1.20 {
 /*import net.minecraft.client.gui.GuiGraphics;
+*///?} else {
+/*import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiComponent;
 *///?}
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ObjectSelectionList;
+//? if >=1.19.4 {
 import net.minecraft.client.gui.components.StringWidget;
-//? if >=1.20.3 {
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
-import net.minecraft.client.gui.layouts.LinearLayout;
 //?} else {
+/*import nl.whitemcwizard.universalsettings.ui.compat.HeaderAndFooterLayout;
+import nl.whitemcwizard.universalsettings.ui.compat.StringWidget;
+*///?}
+//? if >=1.20.2 {
+import net.minecraft.client.gui.layouts.LinearLayout;
+//?} else if >=1.19.4 {
 /*import net.minecraft.client.gui.layouts.GridLayout;
-import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
+*///?} else {
+/*import nl.whitemcwizard.universalsettings.ui.compat.GridLayout;
 *///?}
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -33,10 +42,10 @@ import java.util.List;
  * Profile management, laid out like vanilla selection screens. Reached from the
  * vanilla Options screen or the mod-list config button.
  */
-public class ProfilesScreen extends Screen {
+public class ProfilesScreen extends BaseScreen {
 
     private final Screen parent;
-    private final HeaderAndFooterLayout layout = new HeaderAndFooterLayout(this, 33, 85);
+    private HeaderAndFooterLayout layout;
 
     private ProfileList list;
     private StringWidget statusWidget;
@@ -52,12 +61,14 @@ public class ProfilesScreen extends Screen {
     private boolean loadRequested;
 
     public ProfilesScreen(Screen parent) {
-        super(Component.translatable("universalsettings.profiles.title"));
+        super(Texts.translatable("universalsettings.profiles.title"));
         this.parent = parent;
     }
 
     @Override
     protected void init() {
+        // Built here, not in the field: before 1.19.4 a resize runs init again.
+        layout = new HeaderAndFooterLayout(this, 33, 85);
         layout.addToHeader(new StringWidget(this.title, this.font));
 
         //? if >=1.20.3 {
@@ -66,37 +77,37 @@ public class ProfilesScreen extends Screen {
         /*list = addRenderableWidget(new ProfileList(this.minecraft));
         *///?}
 
-        //? if >=1.20.3 {
+        //? if >=1.20.2 {
         LinearLayout footer = layout.addToFooter(LinearLayout.vertical().spacing(4));
         footer.defaultCellSetting().alignHorizontallyCenter();
-        statusWidget = footer.addChild(new StringWidget(320, 9, Component.empty(), this.font));
+        statusWidget = footer.addChild(new StringWidget(320, 9, Texts.empty(), this.font));
         LinearLayout row1 = footer.addChild(LinearLayout.horizontal().spacing(4));
         //?} else {
         /*GridLayout footerGrid = layout.addToFooter(new GridLayout().rowSpacing(4));
         footerGrid.defaultCellSetting().alignHorizontallyCenter();
         GridLayout.RowHelper footer = footerGrid.createRowHelper(1);
-        statusWidget = footer.addChild(new StringWidget(320, 9, Component.empty(), this.font));
+        statusWidget = footer.addChild(new StringWidget(320, 9, Texts.empty(), this.font));
         GridLayout.RowHelper row1 = footer.addChild(new GridLayout().columnSpacing(4)).createRowHelper(4);
         *///?}
         useButton = row1.addChild(button("universalsettings.profiles.use", 76, b -> use()));
         defaultButton = row1.addChild(button("universalsettings.profiles.setDefault", 76, b -> setDefault()));
         renameButton = row1.addChild(button("universalsettings.profiles.rename", 76, b -> rename()));
         duplicateButton = row1.addChild(button("universalsettings.profiles.duplicate", 76, b -> duplicate()));
-        //? if >=1.20.3 {
+        //? if >=1.20.2 {
         LinearLayout row2 = footer.addChild(LinearLayout.horizontal().spacing(4));
         //?} else {
         /*GridLayout.RowHelper row2 = footer.addChild(new GridLayout().columnSpacing(4)).createRowHelper(2);
         *///?}
         row2.addChild(button("universalsettings.profiles.new", 156, b -> newProfile()));
         deleteButton = row2.addChild(button("universalsettings.profiles.delete", 156, b -> confirmDelete()));
-        //? if >=1.20.3 {
+        //? if >=1.20.2 {
         LinearLayout row3 = footer.addChild(LinearLayout.horizontal().spacing(4));
         //?} else {
         /*GridLayout.RowHelper row3 = footer.addChild(new GridLayout().columnSpacing(4)).createRowHelper(2);
         *///?}
         row3.addChild(button("universalsettings.ignored.button", 156,
                 b -> Screens.set(this.minecraft,new IgnoredSettingsScreen(this))));
-        row3.addChild(Button.builder(CommonComponents.GUI_DONE, b -> onClose()).width(156).build());
+        row3.addChild(Buttons.builder(CommonComponents.GUI_DONE, b -> onClose()).width(156).build());
 
         layout.visitWidgets(this::addRenderableWidget);
         repositionElements();
@@ -112,15 +123,19 @@ public class ProfilesScreen extends Screen {
     }
 
     private Button button(String key, int width, Button.OnPress action) {
-        return Button.builder(Component.translatable(key), action).width(width).build();
+        return Buttons.builder(Texts.translatable(key), action).width(width).build();
     }
 
+    //? if >=1.19.4
     @Override
     protected void repositionElements() {
         layout.arrangeElements();
-        //? if >=1.20.3 {
+        //? if >=1.20.5 {
         list.updateSize(this.width, layout);
-        //?} else {
+        //?} else if >=1.20.3 {
+        /*list.setSize(this.width, this.height - layout.getHeaderHeight() - layout.getFooterHeight());
+        list.setY(layout.getHeaderHeight());
+        *///?} else {
         /*list.updateSize(this.width, this.height,
                 layout.getHeaderHeight(), this.height - layout.getFooterHeight());
         *///?}
@@ -153,13 +168,13 @@ public class ProfilesScreen extends Screen {
 
     private void applyStatus() {
         if (statusWidget != null) {
-            statusWidget.setMessage(status == null ? Component.empty() : status);
+            statusWidget.setMessage(status == null ? Texts.empty() : status);
         }
     }
 
     private void refresh() {
         if (profiles == null) {
-            setStatus(Component.translatable("universalsettings.profiles.loading")
+            setStatus(Texts.translatable("universalsettings.profiles.loading")
                     .withStyle(ChatFormatting.GRAY));
         }
         SyncManager.get().fetchProfileList(
@@ -170,7 +185,7 @@ public class ProfilesScreen extends Screen {
                     }
                     list.setProfiles(result);
                     setStatus(result.isEmpty()
-                            ? Component.translatable("universalsettings.profiles.empty")
+                            ? Texts.translatable("universalsettings.profiles.empty")
                                     .withStyle(ChatFormatting.GRAY)
                             : null);
                     updateButtons();
@@ -198,7 +213,7 @@ public class ProfilesScreen extends Screen {
     private void rename() {
         String name = selectedName;
         Screens.set(this.minecraft,new NameProfileScreen(this,
-                Component.translatable("universalsettings.profiles.renameTitle", name), name,
+                Texts.translatable("universalsettings.profiles.renameTitle", name), name,
                 profileNames().stream().filter(other -> !other.equals(name)).toList(),
                 newName -> {
                     setStatus(null);
@@ -210,7 +225,7 @@ public class ProfilesScreen extends Screen {
     private void duplicate() {
         String name = selectedName;
         Screens.set(this.minecraft,new NameProfileScreen(this,
-                Component.translatable("universalsettings.profiles.duplicateTitle", name), name + " 2", profileNames(),
+                Texts.translatable("universalsettings.profiles.duplicateTitle", name), name + " 2", profileNames(),
                 newName -> {
                     setStatus(null);
                     SyncManager.get().duplicateProfile(name, newName, () -> ifCurrent(this::refresh), this::showError);
@@ -219,7 +234,7 @@ public class ProfilesScreen extends Screen {
 
     private void newProfile() {
         Screens.set(this.minecraft,new NameProfileScreen(this,
-                Component.translatable("universalsettings.profiles.newTitle"), "", profileNames(),
+                Texts.translatable("universalsettings.profiles.newTitle"), "", profileNames(),
                 name -> {
                     setStatus(null);
                     SyncManager.get().createProfileFromDefaults(name, () -> ifCurrent(this::refresh), this::showError);
@@ -233,7 +248,7 @@ public class ProfilesScreen extends Screen {
         }
         String name = selected.name();
         boolean wasDefault = selected.isDefault();
-        Component message = Component.translatable("universalsettings.profiles.deleteConfirm", name);
+        Component message = Texts.translatable("universalsettings.profiles.deleteConfirm", name);
         Screens.set(this.minecraft,new ConfirmScreen(confirmed -> {
             Screens.set(this.minecraft,this);
             if (confirmed) {
@@ -244,7 +259,7 @@ public class ProfilesScreen extends Screen {
     }
 
     private void showError(String message) {
-        ifCurrent(() -> setStatus(Component.literal(message).withStyle(ChatFormatting.RED)));
+        ifCurrent(() -> setStatus(Texts.literal(message).withStyle(ChatFormatting.RED)));
     }
 
     /** Async callbacks may arrive after the player closed this screen. */
@@ -275,9 +290,9 @@ public class ProfilesScreen extends Screen {
         void setProfiles(List<ProfileSummary> profiles) {
             replaceEntries(profiles.stream().map(Entry::new).toList());
             // Re-clamp the scroll position after the content change.
-            //? if >=1.21.2 {
+            //? if >=1.21.4 {
             refreshScrollAmount();
-            //?} else if >=1.20.3 {
+            //?} else if >=1.21 {
             /*clampScrollAmount();
             *///?} else {
             /*setScrollAmount(getScrollAmount());
@@ -305,16 +320,16 @@ public class ProfilesScreen extends Screen {
 
             Entry(ProfileSummary profile) {
                 this.profile = profile;
-                Component tags = Component.empty()
+                Component tags = Texts.empty()
                         .append(profile.isDefault()
-                                ? Component.translatable("universalsettings.profiles.defaultTag")
+                                ? Texts.translatable("universalsettings.profiles.defaultTag")
                                         .withStyle(ChatFormatting.GOLD)
-                                : Component.empty())
+                                : Texts.empty())
                         .append(profile.name().equals(ModConfig.get().activeProfile)
-                                ? Component.translatable("universalsettings.profiles.activeTag")
+                                ? Texts.translatable("universalsettings.profiles.activeTag")
                                         .withStyle(ChatFormatting.GREEN)
-                                : Component.empty());
-                this.label = Component.literal(profile.name()).append(tags);
+                                : Texts.empty());
+                this.label = Texts.literal(profile.name()).append(tags);
             }
 
             //? if >=26.4 {
@@ -337,11 +352,18 @@ public class ProfilesScreen extends Screen {
                 graphics.drawCenteredString(ProfilesScreen.this.font, label,
                         ProfileList.this.width / 2, this.getContentYMiddle() - 9 / 2, -1);
             }
-            *///?} else {
+            *///?} else if >=1.20 {
             /*@Override
             public void render(GuiGraphics graphics, int index, int top, int left, int rowWidth,
                                int rowHeight, int mouseX, int mouseY, boolean hovered, float a) {
                 graphics.drawCenteredString(ProfilesScreen.this.font, label,
+                        ProfileList.this.width / 2, top + rowHeight / 2 - 9 / 2, -1);
+            }
+            *///?} else {
+            /*@Override
+            public void render(PoseStack pose, int index, int top, int left, int rowWidth,
+                               int rowHeight, int mouseX, int mouseY, boolean hovered, float a) {
+                GuiComponent.drawCenteredString(pose, ProfilesScreen.this.font, label,
                         ProfileList.this.width / 2, top + rowHeight / 2 - 9 / 2, -1);
             }
             *///?}
@@ -362,7 +384,7 @@ public class ProfilesScreen extends Screen {
 
             @Override
             public Component getNarration() {
-                return Component.translatable("narrator.select", label);
+                return Texts.translatable("narrator.select", label);
             }
         }
     }

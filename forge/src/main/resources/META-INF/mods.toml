@@ -1,7 +1,7 @@
 # SRG runtime discovers the mixin config via the jar manifest (MixinConfigs), so no
-# [[mixins]] block. Version ranges reuse the neoforge_* props (same Forge 47.x on 1.20.1).
+# [[mixins]] block.
 modLoader = "javafml"
-loaderVersion = "${neoforge_loader_version_range}"
+loaderVersion = "${forge_loader_version_range}"
 license = "${license}"
 issueTrackerURL = "https://github.com/WhiteMCWizard/Universal-Settings/issues"
 [[mods]]
@@ -18,7 +18,7 @@ displayTest = "IGNORE_ALL_VERSION"
 [[dependencies.${mod_id}]]
 modId = "forge"
 mandatory = true
-versionRange = "${neoforge_loader_version_range}"
+versionRange = "${forge_loader_version_range}"
 ordering = "NONE"
 side = "CLIENT"
 [[dependencies.${mod_id}]]

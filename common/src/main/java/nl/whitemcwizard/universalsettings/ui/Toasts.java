@@ -2,15 +2,16 @@ package nl.whitemcwizard.universalsettings.ui;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.SystemToast;
-import net.minecraft.network.chat.Component;
 
 public final class Toasts {
 
-    // Toast ids were a fixed enum before 1.20.2; reuse a low-traffic vanilla slot there.
-    //? if >=1.20.2 {
+    // Toast ids were a fixed enum before 1.20.3; reuse a low-traffic vanilla slot there.
+    //? if >=1.20.3 {
     private static final SystemToast.SystemToastId SYNC_TOAST = new SystemToast.SystemToastId();
-    //?} else {
+    //?} else if >=1.19 {
     /*private static final SystemToast.SystemToastIds SYNC_TOAST = SystemToast.SystemToastIds.PERIODIC_NOTIFICATION;
+    *///?} else {
+    /*private static final SystemToast.SystemToastIds SYNC_TOAST = SystemToast.SystemToastIds.WORLD_BACKUP;
     *///?}
 
     private Toasts() {
@@ -26,8 +27,8 @@ public final class Toasts {
         *///?} else {
         /*SystemToast.add(mc.getToasts(), SYNC_TOAST,
         *///?}
-                Component.translatable("universalsettings.toast.title"),
-                Component.translatable(messageKey));
+                Texts.translatable("universalsettings.toast.title"),
+                Texts.translatable(messageKey));
     }
 
     /** Shows a toast from any thread by hopping to the render thread. */
@@ -44,6 +45,6 @@ public final class Toasts {
      */
     public static boolean languageLoaded() {
         String key = "universalsettings.toast.title";
-        return !Component.translatable(key).getString().equals(key);
+        return !Texts.translatable(key).getString().equals(key);
     }
 }

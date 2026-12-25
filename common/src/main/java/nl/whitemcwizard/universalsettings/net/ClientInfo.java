@@ -1,10 +1,12 @@
 package nl.whitemcwizard.universalsettings.net;
 
 import net.minecraft.SharedConstants;
+import net.minecraft.client.User;
 import nl.whitemcwizard.universalsettings.Constants;
 import nl.whitemcwizard.universalsettings.platform.Services;
 
 import java.util.Locale;
+import java.util.UUID;
 
 /** Who's calling: what the server's logs and stats know this install by. */
 public final class ClientInfo {
@@ -15,11 +17,20 @@ public final class ClientInfo {
     }
 
     public static String gameVersion() {
-        // WorldVersion became a record with name() in the 1.21.9 version-info rework.
-        //? if >=1.21.9 {
+        // WorldVersion became a record with name() in the 1.21.6 version-info rework.
+        //? if >=1.21.6 {
         return SharedConstants.getCurrentVersion().name();
         //?} else {
         /*return SharedConstants.getCurrentVersion().getName();
+        *///?}
+    }
+
+    /** The player's UUID; older versions only have it inside the game profile. */
+    public static UUID playerId(User user) {
+        //? if >=1.20.2 {
+        return user.getProfileId();
+        //?} else {
+        /*return user.getGameProfile().getId();
         *///?}
     }
 

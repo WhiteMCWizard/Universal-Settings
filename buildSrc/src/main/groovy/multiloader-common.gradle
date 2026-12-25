@@ -41,9 +41,14 @@ base {
 }
 
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of((versionProp('java_version') as String).toInteger())
+    // Java 16 (Minecraft 1.17) is long dead, so that one is compiled by 17 with --release 16.
+    toolchain.languageVersion = JavaLanguageVersion.of(Math.max(17, (versionProp('java_version') as String).toInteger()))
     withSourcesJar()
     withJavadocJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = (versionProp('java_version') as String).toInteger()
 }
 
 repositories {
@@ -95,6 +100,7 @@ processResources {
             'minecraft_version_range_neoforge': versionProp('minecraft_version_range_neoforge'),
             'minecraft_version_range_fabric': versionProp('minecraft_version_range_fabric'),
             'fabric_version'               : versionProp('fabric_version'),
+            'fabric_api_id'                : versionProp('fabric_api_id'),
             'fabric_loader_min'            : fabric_loader_min,
             'mod_name'                     : mod_name,
             'mod_author'                   : mod_author,
@@ -104,12 +110,14 @@ processResources {
             'neoforge_version'             : versionProp('neoforge_version'),
             'neoforge_version_range'       : versionProp('neoforge_version_range'),
             'neoforge_loader_version_range': versionProp('neoforge_loader_version_range'),
+            // Only versions with a Forge jar have this one.
+            'forge_loader_version_range'   : rootProject.project(":${stonecutter.current.project}").findProperty('forge_loader_version_range') ?: '',
             'credits'                      : credits,
             'java_version'                 : versionProp('java_version'),
             'pack_format'                  : versionProp('pack_format'),
             'pack_format_range_line'       : versionProp('pack_format_range_line'),
             'mixin_java_level'             : versionProp('mixin_java_level'),
-            // Empty except for the SRG-obfuscated neoforge 1.20.1 jar, which needs
+            // Empty except for the SRG-obfuscated (neo)forge jars up to 1.20.1, which need
             // a mixin refmap (branch override in its own versions/ properties).
             'mixin_refmap_line'            : versionProp('mixin_refmap_line')
     ]
@@ -118,7 +126,7 @@ processResources {
         key, value -> [(key): value instanceof String ? value.replace("\n", "\\\\n") : value]
     }
 
-    filesMatching(['META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) {
+    filesMatching(['META-INF/mods.toml', 'META-INF/mods-1.20.2.toml', 'META-INF/neoforge.mods.toml']) {
         expand expandProps
     }
 
