@@ -68,3 +68,50 @@ describe('presentFor', () => {
     expect(out).toEqual({ graphicsMode: '2', ao: 'true' });
   });
 });
+
+// Values as each version really writes them to options.txt.
+describe('formats that changed between 1.17 and 1.21', () => {
+  const canonical = {
+    renderClouds: '"fast"',
+    mainHand: '"left"',
+    soundDevice: '""',
+    ao: 'true',
+    menuBackgroundBlurriness: '5',
+  };
+  const upTo118 = { renderClouds: 'fast', mainHand: 'left', soundDevice: '', ao: '2' };
+
+  it.each([
+    ['1.17.1', { ...upTo118, menuBackgroundBlurriness: '0.5' }],
+    ['1.18.2', { ...upTo118, menuBackgroundBlurriness: '0.5' }],
+    ['1.19', { ...canonical, ao: '2', menuBackgroundBlurriness: '0.5' }],
+    ['1.19.2', { ...canonical, ao: '2', menuBackgroundBlurriness: '0.5' }],
+    ['1.19.3', { ...canonical, menuBackgroundBlurriness: '0.5' }],
+    ['1.20.6', { ...canonical, menuBackgroundBlurriness: '0.5' }],
+    ['1.21', canonical],
+    ['26.4', canonical],
+  ])('round-trips through %s without changing anything', (version, dialect) => {
+    const presented = presentFor(canonical, version);
+    expect(presented).toEqual(dialect);
+    expect(normalizeIncoming(presented, version, {})).toEqual(canonical);
+    expect(normalizeIncoming(presented, version, canonical)).toEqual(canonical);
+  });
+
+  it('keeps every blur step intact', () => {
+    for (let step = 0; step <= 10; step++) {
+      const presented = presentFor({ menuBackgroundBlurriness: String(step) }, '1.20.6');
+      expect(presented.menuBackgroundBlurriness).toMatch(/^[01]\.\d$/);
+      expect(normalizeIncoming(presented, '1.20.6', {})).toEqual({ menuBackgroundBlurriness: String(step) });
+    }
+  });
+
+  it('leaves stored canonical values alone', () => {
+    expect(normalizeStored(canonical)).toEqual(canonical);
+  });
+
+  it('passes values it does not understand through', () => {
+    expect(presentFor({ menuBackgroundBlurriness: 'soup', mainHand: '"oops' }, '1.17.1')).toEqual({
+      menuBackgroundBlurriness: 'soup',
+      mainHand: '"oops',
+    });
+  });
+});

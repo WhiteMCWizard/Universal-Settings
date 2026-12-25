@@ -22,6 +22,29 @@ export interface TranslationRule {
   isLegacyValue?: (value: string) => boolean;
 }
 
+function quotedSince119(key: string): TranslationRule {
+  return {
+    changedIn: '1.19',
+    canonicalKey: key,
+    legacyKey: key,
+    toCanonical: (v) => (v.startsWith('"') ? v : JSON.stringify(v)),
+    toLegacy: (v) => {
+      try {
+        return String(JSON.parse(v));
+      } catch {
+        return v;
+      }
+    },
+    isLegacyValue: (v) => !v.startsWith('"'),
+  };
+}
+
+/** Multiplies a numeric option value; anything that isn't a number passes through. */
+function scaled(value: string, factor: number, format: (n: number) => string): string {
+  const n = Number(value);
+  return value.trim() === '' || Number.isNaN(n) ? value : format(n * factor);
+}
+
 export const RULES: TranslationRule[] = [
   {
     // 1.16: fancyGraphics true/false became graphicsMode 0/1/2 (fast/fancy/fabulous).
@@ -31,14 +54,28 @@ export const RULES: TranslationRule[] = [
     toCanonical: (v) => (v === 'true' ? '1' : '0'),
     toLegacy: (v) => (v === '0' ? 'false' : 'true'),
   },
+  // 1.19: these text values became JSON strings, quotes included. A 1.18 client reads
+  // the quoted form as an unknown value, so clouds turn off and left hands turn right.
+  quotedSince119('renderClouds'),
+  quotedSince119('mainHand'),
+  quotedSince119('soundDevice'),
   {
-    // 1.18: ao 0/1/2 became a boolean.
-    changedIn: '1.18',
+    // 1.19.3: ao 0/1/2 became a boolean.
+    changedIn: '1.19.3',
     canonicalKey: 'ao',
     legacyKey: 'ao',
     toCanonical: (v) => (v === '0' ? 'false' : 'true'),
     toLegacy: (v) => (v === 'false' ? '0' : '2'),
     isLegacyValue: (v) => v === '0' || v === '1' || v === '2',
+  },
+  {
+    // 1.21: the menu blur went from a 0.0-1.0 fraction to 0-10 steps.
+    changedIn: '1.21',
+    canonicalKey: 'menuBackgroundBlurriness',
+    legacyKey: 'menuBackgroundBlurriness',
+    toCanonical: (v) => scaled(v, 10, (n) => String(Math.round(n))),
+    toLegacy: (v) => scaled(v, 0.1, (n) => (Number.isInteger(n) ? n.toFixed(1) : String(Number(n.toFixed(2))))),
+    isLegacyValue: (v) => v.includes('.'),
   },
 ];
 
