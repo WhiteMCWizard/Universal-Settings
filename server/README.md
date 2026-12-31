@@ -57,7 +57,7 @@ AUTH_DISABLED=true
 > [!WARNING]
 > This turns off verification for everyone, not only for cracked players. Anyone who can reach your server can read, change and delete the settings and server list of any player whose name or UUID they know. Only use it on a private network or VPN, or with people you trust.
 
-- Players need a mod version newer than 0.3.0. Older ones still try the Mojang check and stop syncing when it fails.
+- Players need mod version 0.3.1 or newer. Older ones still try the Mojang check and stop syncing when it fails.
 - Without a real account, the UUID comes from the launcher, and most derive it from the username. Use the same username on every install, or they count as different players.
 - When you turn the check back on, change `JWT_SECRET` too. Tokens handed out without it otherwise stay valid for up to 24 hours.
 
