@@ -62,7 +62,9 @@ export function registerAuthRoutes(app: FastifyInstance, db: Db, opts: AuthOptio
       const challengeId = randomUUID();
       const serverId = randomBytes(20).toString('hex');
       insertChallenge.run(challengeId, uuid, username, serverId, now + CHALLENGE_TTL_MS);
-      return { challengeId, serverId };
+      // Tells the client whether to do the Mojang join at all: without a real
+      // account it would fail right there and never get to /auth/verify.
+      return { challengeId, serverId, sessionCheck: !opts.authDisabled };
     },
   );
 

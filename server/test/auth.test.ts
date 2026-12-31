@@ -57,6 +57,17 @@ describe('auth during a rollout', () => {
   });
 });
 
+describe('telling the client whether to join', () => {
+  it.each([true, false])('authDisabled: %s', async (authDisabled) => {
+    const app = await (await import('../src/app.js')).buildApp({
+      dbPath: join(dir, 'flag.db'), jwtSecret: 'test-secret', authDisabled, rateLimit: false,
+    });
+    const res = await app.inject({ method: 'POST', url: '/auth/challenge', payload: { uuid: UUID, username: 'Cracked' } });
+    expect(res.json().sessionCheck).toBe(!authDisabled);
+    await app.close();
+  });
+});
+
 describe('mojang session check', () => {
   let app: FastifyInstance;
 

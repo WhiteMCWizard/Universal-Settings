@@ -33,6 +33,7 @@ services:
       DB_PATH: /data/universalsettings.db
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      AUTH_DISABLED: ${AUTH_DISABLED:-false}
     volumes:
       - ./data:/data
     labels:

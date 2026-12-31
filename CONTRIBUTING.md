@@ -1,7 +1,5 @@
 # Contributing
 
-Thanks for helping out! Bug reports, fixes and new Minecraft version ports are all welcome. For bigger changes, open an issue first so we can talk it through before you sink a weekend into it.
-
 ## Layout
 
 | Path | What's in it |
@@ -59,7 +57,7 @@ AUTH_DISABLED=true npm run dev    # dev server on :8080, skips the Mojang check
 npm test                          # API tests
 ```
 
-Dev clients use `http://localhost:8080` as their server automatically, and skip the Mojang `joinServer` call since they have no real token. That's why the dev server needs `AUTH_DISABLED=true`. The server refuses to start with that flag when `NODE_ENV=production`, so it can't end up live by accident.
+Dev clients use `http://localhost:8080` as their server automatically, and skip the Mojang `joinServer` call since they have no real token. That's why the dev server needs `AUTH_DISABLED=true`.
 
 To try the full stack (Caddy, logs, dashboard), follow [server/README.md](server/README.md) with `DOMAIN=localhost`.
 

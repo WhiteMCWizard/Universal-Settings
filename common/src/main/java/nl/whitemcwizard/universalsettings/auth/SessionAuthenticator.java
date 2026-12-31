@@ -103,6 +103,10 @@ public class SessionAuthenticator {
         if (Services.PLATFORM.isDevelopmentEnvironment()) {
             // runClient has no real launcher token; pair with an AUTH_DISABLED dev server.
             Constants.LOG.info("Dev environment: skipping Mojang joinServer call");
+        } else if (Boolean.FALSE.equals(challenge.sessionCheck)) {
+            // A self-hosted server with AUTH_DISABLED. Joining would only fail for the
+            // cracked/offline players it's meant for.
+            Constants.LOG.info("Sync server has the account check off: skipping Mojang joinServer call");
         } else {
             // Blocking authlib call; only ever runs on the mod's sync executor.
             //? if >=1.21.9 {
@@ -152,6 +156,8 @@ public class SessionAuthenticator {
     private static class ChallengeResponse {
         String challengeId;
         String serverId;
+        // Missing on older servers, which means the check is on.
+        Boolean sessionCheck;
     }
 
     private static class VerifyResponse {

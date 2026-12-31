@@ -40,10 +40,26 @@ Everything lives in `.env`:
 | `DOMAIN` | ✓ | Domain Caddy serves and gets a certificate for |
 | `JWT_SECRET` | ✓ | Signs session tokens. Changing it logs everyone out (the mod re-authenticates on its own) |
 | `LOG_LEVEL` | | `trace`, `debug`, `info` (default), `warn` or `error` |
+| `AUTH_DISABLED` | | `true` skips the Mojang check so cracked and offline players can sync, default `false`. Read [the warning](#cracked-and-offline-players) first |
 | `COMPOSE_FILE` | | Which optional extras to run, see below |
 | `TAG` | | Image tag to run, default `latest`. `deploy.sh` sets it for you |
 
 The database lives in `data/universalsettings.db`.
+
+## Cracked and offline players
+
+By default the server checks every player with Mojang, so cracked and offline installs can't log in. To let them in, set this in `.env` and run `docker compose up -d`:
+
+```sh
+AUTH_DISABLED=true
+```
+
+> [!WARNING]
+> This turns off verification for everyone, not only for cracked players. Anyone who can reach your server can read, change and delete the settings and server list of any player whose name or UUID they know. Only use it on a private network or VPN, or with people you trust.
+
+- Players need a mod version newer than 0.3.0. Older ones still try the Mojang check and stop syncing when it fails.
+- Without a real account, the UUID comes from the launcher, and most derive it from the username. Use the same username on every install, or they count as different players.
+- When you turn the check back on, change `JWT_SECRET` too. Tokens handed out without it otherwise stay valid for up to 24 hours.
 
 ## Optional extras
 
@@ -134,4 +150,4 @@ Works out of the box. Caddy only trusts the `CF-Connecting-IP` header when a req
 | `GET /health`, `GET /version` | none |
 | `GET /metrics` | none, Prometheus format, only reachable inside the Docker network |
 
-Logging in: the mod asks for a challenge, calls Mojang's `joinServer` with the challenge's server ID, then calls `/auth/verify`. The server checks the join with Mojang's `hasJoined` and returns a JWT valid for 24 hours. Every `/players/:uuid/...` call needs a JWT for that same UUID.
+Logging in: the mod asks for a challenge, calls Mojang's `joinServer` with the challenge's server ID, then calls `/auth/verify`. The server checks the join with Mojang's `hasJoined` and returns a JWT valid for 24 hours. With `AUTH_DISABLED=true` the challenge response has `sessionCheck: false`, and both skip the Mojang step. Every `/players/:uuid/...` call needs a JWT for that same UUID.
