@@ -1,19 +1,70 @@
-# Universal Settings
+<!-- Hero render: save over docs/images/hero.png (1920x1080, 16:9) and it shows up here by itself. -->
+<p align="center">
+  <img src="docs/images/hero.png" alt="Universal Settings" width="640">
+</p>
 
-Set up Minecraft once, and every install you own picks it up. Keybinds, video settings, sounds, your server list: all of it follows you across computers, launchers, instances and game versions.
+<h1 align="center">Universal Settings</h1>
 
-A fresh instance pulls your settings the moment it launches. Change something on one PC, and the next time you start the game anywhere else, it's already there.
+<p align="center">
+  Set your settings once and never again
+</p>
 
-[Modrinth](https://modrinth.com/mod/universal-settings) · [CurseForge](https://www.curseforge.com/projects/1574203) · [Issues](https://github.com/WhiteMCWizard/Universal-Settings/issues)
+<p align="center">
+  <a href="https://modrinth.com/mod/universal-settings"><b>Modrinth</b></a> ·
+  <a href="https://www.curseforge.com/projects/1574203"><b>CurseForge</b></a> ·
+  <a href="https://github.com/WhiteMCWizard/Universal-Settings/issues"><b>Issues</b></a> ·
+  <a href="server/README.md"><b>Host your own server</b></a>
+</p>
 
-## Features
+Sync your `options.txt` and `servers.dat` across all your installs without any logins or accounts.
 
-- **Everything in `options.txt`** syncs: controls, video, audio, chat, accessibility, resource pack order, and more.
-- **Your multiplayer server list**, shared across your whole account, per profile, or not at all.
-- **Works across game versions.** Settings that got renamed between Minecraft versions are translated for you, so a 1.17.1 instance and a 26.4 instance can share one setup.
-- **Profiles.** Keep a few named setups (say `default` and `laptop`) and pick which one each install uses.
-- **Ignore what shouldn't sync.** Fullscreen, resolution, sound device and graphics API stay local by default. You can ignore any other setting on this install only, for one profile, or everywhere.
-- **No accounts, no passwords.** The mod proves who you are with the same Mojang handshake you use to join multiplayer servers, so only you can read or change your settings.
+<p align="center">
+  <img src="docs/images/synced-toast.png" alt="The title screen with a &quot;Settings synced&quot; message in the corner" width="540">
+</p>
+
+## What it does
+
+Syncs everything in `options.txt` (controls, video, audio, chat, accessibility, resource pack order) and `servers.dat` (server list, optional).
+
+## Getting started
+
+1. Download the latest version from [Modrinth](https://modrinth.com/mod/universal-settings) or [CurseForge](https://www.curseforge.com/projects/1574203). On Fabric you also need [Fabric API](https://modrinth.com/mod/fabric-api).
+2. Launch the game.
+
+It's client-side only, so the servers you play on don't need it.
+
+**The first install** uploads its current settings as your `default` profile. **Every install after that** gets your synced settings right away. If one already has its own customized settings, it asks before touching anything:
+
+<p align="center">
+  <img src="docs/images/first-launch.png" alt="The first launch screen, asking whether to use the remote settings, keep the local ones, or decide later" width="540">
+</p>
+
+From then on, changes upload automatically. Every install loads the latest version when it starts, and a running game picks up changes from your other installs every few minutes.
+
+### Profiles
+
+Keep a few named setups and pick which one each install uses. You can create, rename, duplicate and delete them, and choose which one new installs start with.
+
+<p align="center">
+  <img src="docs/images/profiles.png" alt="The profiles screen, listing the profiles default, laptop and recording" width="540">
+</p>
+
+### Ignored settings
+
+Settings you don't want to sync can be ignored:
+
+| Choice | What happens |
+|---|---|
+| **Synced** | Syncs normally |
+| **Instance** | Ignored on this install only |
+| **Profile** | Ignored for the active profile, on every device |
+| **All** | Ignored for your whole account |
+
+The **Server list** button at the bottom switches between *Account* (one list everywhere, the default), *Per profile* and *Off*.
+
+<p align="center">
+  <img src="docs/images/ignored-settings.png" alt="The ignored settings screen, searching for &quot;distance&quot; and choosing what syncs for each setting" width="540">
+</p>
 
 ## Supported versions
 
@@ -33,33 +84,13 @@ A fresh instance pulls your settings the moment it launches. Change something on
 | 26.3 | ✓ | ✓ |  |
 | 26.4 - 26.4.1 | ✓ | ✓ |  |
 
-One jar often covers a few neighboring versions, so go by the versions listed on the download, not the one in the file name.
+## Cracked or offline installs
 
-Fabric needs [Fabric API](https://modrinth.com/mod/fabric-api). The mod is client-side only, so servers don't need it.
-
-## Using it
-
-Install it and launch the game. That's it.
-
-- **First launch, nothing synced yet:** your current settings get uploaded as your `default` profile.
-- **First launch on another install:** your synced settings are applied right away. If that install already has its own customized settings, you're asked once whether to keep them (they're uploaded as a new profile) or switch to the synced ones.
-- **After that:** changes upload automatically. Every install loads the latest version when it starts, and a running game picks up changes from your other installs every few minutes.
-- **Resource packs you don't have on one install** stay in your synced pack list, so that install doesn't remove them from your others.
-- **Another Minecraft account on the same install** starts fresh with the first-launch steps above, so nothing carries over between accounts.
-
-Everything else lives under **Options → Profiles** (top right of the options screen):
-
-- switch, create, rename, duplicate and delete profiles, and choose your default
-- **Ignored settings:** pick per setting whether it's *Synced*, ignored on this *Instance*, ignored for this *Profile*, or ignored for *All* (your whole account)
-- **Server list:** *Account* (one list everywhere, the default), *Per profile*, or *Off*
-
-Playing offline or in a cracked launcher? Syncing pauses for that session and your local settings are left alone.
-
-Sync server down? You keep playing with your last synced settings, and anything you change uploads once the server is back. The game keeps checking every few minutes, so there's no need to restart.
+Cracked or offline installs don't have a Mojang account to authenticate with, so they can't use the default server. You can [host your own server](server/README.md#cracked-and-offline-players) with the account check turned off.
 
 ## Privacy
 
-Your settings are stored on a sync server so your installs can share them. By default that's the central server run by the mod author at `universalsettings.whitemcwizard.nl`.
+Your settings are stored on a sync server so your installs can share them. By default that's the central server run by me at `universalsettings.whitemcwizard.nl`.
 
 - **What is stored:** your Minecraft username and UUID, the contents of your `options.txt`, your `servers.dat` (multiplayer server list), and your ignored-settings lists.
 - **Your server list includes the address of every server you've saved.** If you'd rather not upload it, set **Server list** to **Off** under Options → Profiles → Ignored settings.
@@ -67,19 +98,15 @@ Your settings are stored on a sync server so your installs can share them. By de
 - **Request logs.** The central server logs each request with your UUID, IP address and mod/Minecraft version, for debugging and usage statistics. Logs are kept for 30 days.
 - **Deleting.** Deleting a profile in-game removes it from the server.
 
-Rather keep your settings on your own hardware? [Run your own server](server/README.md) and point the mod at it.
-
 ## Using your own server
 
-Set `serverUrl` in `config/universalsettings.json` in each instance:
+Rather keep your settings on your own hardware? The server is a single Docker Compose stack, and [server/README.md](server/README.md) walks you through it. Then set `serverUrl` in `config/universalsettings.json` in each instance:
 
 ```json
 {
   "serverUrl": "https://settings.example.com"
 }
 ```
-
-How to run one is in [server/README.md](server/README.md). It's a single Docker Compose stack.
 
 ## Contributing
 
